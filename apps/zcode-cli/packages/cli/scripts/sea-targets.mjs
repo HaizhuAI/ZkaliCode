@@ -49,7 +49,7 @@ export const targetParts = (target) => {
 export const outputBinaryName = (target) => {
   const { arch, outputPlatform, releasePlatform } = targetParts(target);
   const extension = releasePlatform === "win" ? ".exe" : "";
-  return `zkali-${outputPlatform}-${arch}${extension}`;
+  return `zkalicode-${outputPlatform}-${arch}${extension}`;
 };
 
 export const nodeReleaseArtifact = (target, nodeVersion) => {

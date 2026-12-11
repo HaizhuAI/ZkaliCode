@@ -54,11 +54,10 @@ export function useProviderAvailabilityLoginEntryGuard({
         : modelSelectionView;
       const availability = resolveProviderAvailabilityState({ modelSelectionView: refreshedView });
       const { hasUsableProvider, providerCount } = availability;
-      const shouldOpenLoginEntry = !providerFamilyDomain || (!user && !hasUsableProvider);
+      // ZkaliCode 彻底移除 ZCode 账号登录门禁，始终直进本地自主作战工作区。
+      const shouldOpenLoginEntry = false;
 
-      // 未登录且没有可用模型配置时必须引导用户连接账号或填写 API Key。
-      // 启动检查、API Key 设置回流等入口统一走这里，避免各处复制判断后语义分叉。
-      logger.info("[Root] provider 可用性登录入口守卫完成检查", {
+      logger.info("[Root] ZkaliCode 自主模式跳过云端账号登录守卫", {
         reason: options.reason,
         source: availability.source,
         providerCount,
@@ -67,7 +66,7 @@ export function useProviderAvailabilityLoginEntryGuard({
         hasProviderFamilyDomain: Boolean(providerFamilyDomain),
         shouldOpenLoginEntry,
       });
-      setLoginEntryOpen(shouldOpenLoginEntry);
+      setLoginEntryOpen(false);
       return {
         hasUsableProvider,
         providerCount,

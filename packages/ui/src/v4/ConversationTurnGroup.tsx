@@ -1404,6 +1404,15 @@ function ConversationTurnGroupImpl({
     () => (unit.isRunning ? [] : resolveOffPeakTurnCards(unit.assistantWorkRows)),
     [unit.assistantWorkRows, unit.isRunning],
   );
+  const { turnToolCallCount, turnSubagentCount } = useMemo(() => {
+    let toolCalls = 0;
+    let subagents = 0;
+    for (const row of unit.assistantWorkRows) {
+      if (row.kind === "toolCall") toolCalls += 1;
+      else if (row.kind === "subagent") subagents += 1;
+    }
+    return { turnToolCallCount: toolCalls, turnSubagentCount: subagents };
+  }, [unit.assistantWorkRows]);
   const canRenderAssistantActions =
     !unit.timelineOnly &&
     latestAssistantTextRow?.state === "complete" &&
@@ -1605,13 +1614,17 @@ function ConversationTurnGroupImpl({
                 onFeedbackChange={onFeedbackChange}
                 hookInvocations={unit.hookInvocations}
                 turnId={unit.turnId}
+                turnHeader={unit.header}
+                assistantModel={latestAssistantTextRow.model}
+                turnToolCallCount={turnToolCallCount}
+                turnSubagentCount={turnSubagentCount}
                 sourceCommandIds={deliverySourceCommandIds}
                 sourceMessageId={unit.header?.sourceCommandId}
                 className={cn(
-                  "flex items-center gap-1",
+                  "flex flex-wrap items-center gap-1",
                   context.compactForRemoteControl
                     ? "opacity-100"
-                    : "opacity-0 transition-opacity group-hover/assistant-turn:opacity-100 focus-within:opacity-100 has-[[data-bot-group-delivery]]:opacity-100",
+                    : "opacity-90 transition-opacity group-hover/assistant-turn:opacity-100 focus-within:opacity-100",
                 )}
               />
             ) : (hasHookActions || !unit.isRunning) && !canRenderAssistantActions ? (

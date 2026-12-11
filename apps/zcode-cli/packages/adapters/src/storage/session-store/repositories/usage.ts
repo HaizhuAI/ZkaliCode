@@ -379,7 +379,21 @@ export async function queryAppUsage(
          coalesce(sum(cache_read_input_tokens), 0) as cacheReadTokens,
          count(*) as modelRequestCount,
          coalesce(sum(case when status = 'error' then 1 else 0 end), 0) as modelErrorCount,
-         avg(time_to_first_token_ms) as avgTimeToFirstTokenMs
+         avg(time_to_first_token_ms) as avgTimeToFirstTokenMs,
+         coalesce(sum(case when duration_ms > 0 then duration_ms else 0 end), 0) as totalModelDurationMs,
+         coalesce(sum(case
+           when output_tokens > 0 and completed_at is not null and first_token_at is not null and completed_at > first_token_at
+             then (completed_at - first_token_at)
+           when output_tokens > 0 and duration_ms > 0
+             then max(1, duration_ms - coalesce(time_to_first_token_ms, 0))
+           else 0
+         end), 0) as totalDecodeDurationMs,
+         coalesce(sum(case
+           when output_tokens > 0 and ((completed_at is not null and first_token_at is not null and completed_at > first_token_at) or duration_ms > 0)
+             then output_tokens
+           else 0
+         end), 0) as decodeOutputTokens,
+         coalesce(sum(case when query_source = 'subagent' then 1 else 0 end), 0) as subagentRequestCount
        from model_usage
        where started_at >= ? and started_at <= ?`,
     )
@@ -422,9 +436,26 @@ export async function queryAppUsage(
     .prepare(
       `select
          model_id as modelId,
+         max(provider_id) as providerId,
          coalesce(sum(computed_total_tokens), 0) as totalTokens,
          coalesce(sum(input_tokens), 0) as inputTokens,
          coalesce(sum(output_tokens), 0) as outputTokens,
+         coalesce(sum(reasoning_tokens), 0) as reasoningTokens,
+         coalesce(sum(cache_read_input_tokens), 0) as cacheReadTokens,
+         coalesce(sum(cache_creation_input_tokens), 0) as cacheCreationTokens,
+         avg(time_to_first_token_ms) as avgTimeToFirstTokenMs,
+         coalesce(sum(case
+           when output_tokens > 0 and completed_at is not null and first_token_at is not null and completed_at > first_token_at
+             then (completed_at - first_token_at)
+           when output_tokens > 0 and duration_ms > 0
+             then max(1, duration_ms - coalesce(time_to_first_token_ms, 0))
+           else 0
+         end), 0) as decodeDurationMs,
+         coalesce(sum(case
+           when output_tokens > 0 and ((completed_at is not null and first_token_at is not null and completed_at > first_token_at) or duration_ms > 0)
+             then output_tokens
+           else 0
+         end), 0) as decodeOutputTokens,
          count(*) as requestCount
        from model_usage
        where started_at >= ? and started_at <= ?
@@ -451,12 +482,58 @@ export async function queryAppUsage(
     .prepare(
       `select
          cast((started_at + ?) / ? as integer) as dayIndex,
-         coalesce(sum(computed_total_tokens), 0) as totalTokens
+         coalesce(sum(computed_total_tokens), 0) as totalTokens,
+         coalesce(sum(input_tokens), 0) as inputTokens,
+         coalesce(sum(output_tokens), 0) as outputTokens,
+         coalesce(sum(cache_read_input_tokens), 0) as cacheReadTokens,
+         coalesce(sum(cache_creation_input_tokens), 0) as cacheCreationTokens,
+         coalesce(sum(reasoning_tokens), 0) as reasoningTokens,
+         avg(time_to_first_token_ms) as avgTimeToFirstTokenMs,
+         coalesce(sum(case
+           when output_tokens > 0 and completed_at is not null and first_token_at is not null and completed_at > first_token_at
+             then (completed_at - first_token_at)
+           when output_tokens > 0 and duration_ms > 0
+             then max(1, duration_ms - coalesce(time_to_first_token_ms, 0))
+           else 0
+         end), 0) as decodeDurationMs,
+         coalesce(sum(case
+           when output_tokens > 0 and ((completed_at is not null and first_token_at is not null and completed_at > first_token_at) or duration_ms > 0)
+             then output_tokens
+           else 0
+         end), 0) as decodeOutputTokens
        from model_usage
        where started_at >= ? and started_at <= ?
        group by dayIndex`,
     )
-    .all(tzOffsetMs, DAY_MS, since, until) as Array<{ dayIndex: number; totalTokens: number }>;
+    .all(tzOffsetMs, DAY_MS, since, until) as Array<{
+      dayIndex: number;
+      totalTokens: number;
+      inputTokens: number;
+      outputTokens: number;
+      cacheReadTokens: number;
+      cacheCreationTokens: number;
+      reasoningTokens: number;
+      avgTimeToFirstTokenMs: number | null;
+      decodeDurationMs: number;
+      decodeOutputTokens: number;
+    }>;
+
+  const hours = db
+    .prepare(
+      `select
+         cast(((started_at + ?) % ?) / 3600000 as integer) as hour,
+         coalesce(sum(computed_total_tokens), 0) as totalTokens,
+         count(*) as requestCount
+       from model_usage
+       where started_at >= ? and started_at <= ?
+       group by hour
+       order by hour asc`,
+    )
+    .all(tzOffsetMs, DAY_MS, since, until) as Array<{
+      hour: number;
+      totalTokens: number;
+      requestCount: number;
+    }>;
 
   const turnDays = db
     .prepare(
@@ -482,6 +559,15 @@ export async function queryAppUsage(
     dayMap.set(row.dayIndex, {
       dayIndex: row.dayIndex,
       totalTokens: Number(row.totalTokens),
+      inputTokens: Number(row.inputTokens),
+      outputTokens: Number(row.outputTokens),
+      cacheReadTokens: Number(row.cacheReadTokens),
+      cacheCreationTokens: Number(row.cacheCreationTokens),
+      reasoningTokens: Number(row.reasoningTokens),
+      avgTimeToFirstTokenMs:
+        row.avgTimeToFirstTokenMs == null ? null : Number(row.avgTimeToFirstTokenMs),
+      decodeDurationMs: Number(row.decodeDurationMs),
+      decodeOutputTokens: Number(row.decodeOutputTokens),
       turnCount: 0,
       toolCallCount: 0,
     });
@@ -531,6 +617,10 @@ export async function queryAppUsage(
       modelErrorCount: Number(totals.modelErrorCount ?? 0),
       avgTimeToFirstTokenMs:
         totals.avgTimeToFirstTokenMs == null ? null : Number(totals.avgTimeToFirstTokenMs),
+      totalModelDurationMs: Number(totals.totalModelDurationMs ?? 0),
+      totalDecodeDurationMs: Number(totals.totalDecodeDurationMs ?? 0),
+      decodeOutputTokens: Number(totals.decodeOutputTokens ?? 0),
+      subagentRequestCount: Number(totals.subagentRequestCount ?? 0),
     },
     turnTotals: {
       totalSessions: Number(turnTotals.totalSessions ?? 0),
@@ -545,9 +635,17 @@ export async function queryAppUsage(
     },
     models: models.map((m) => ({
       modelId: m.modelId ?? null,
+      providerId: m.providerId ?? null,
       totalTokens: Number(m.totalTokens),
       inputTokens: Number(m.inputTokens),
       outputTokens: Number(m.outputTokens),
+      reasoningTokens: Number(m.reasoningTokens ?? 0),
+      cacheReadTokens: Number(m.cacheReadTokens ?? 0),
+      cacheCreationTokens: Number(m.cacheCreationTokens ?? 0),
+      avgTimeToFirstTokenMs:
+        m.avgTimeToFirstTokenMs == null ? null : Number(m.avgTimeToFirstTokenMs),
+      decodeDurationMs: Number(m.decodeDurationMs ?? 0),
+      decodeOutputTokens: Number(m.decodeOutputTokens ?? 0),
       requestCount: Number(m.requestCount),
     })),
     tools: tools.map((t) => ({
@@ -562,6 +660,13 @@ export async function queryAppUsage(
       modelId: d.modelId ?? null,
       totalTokens: Number(d.totalTokens),
     })),
+    hours: hours
+      .map((h) => ({
+        hour: ((Number(h.hour) % 24) + 24) % 24,
+        totalTokens: Number(h.totalTokens),
+        requestCount: Number(h.requestCount),
+      }))
+      .sort((a, b) => a.hour - b.hour),
   };
 }
 

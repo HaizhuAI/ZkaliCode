@@ -57,6 +57,7 @@ import type {
   CommandAck,
   CommandEnvelope,
   CommandType,
+  ConversationRow,
   ConversationSnapshot,
   ConversationRowTarget,
   SessionErrorInfo,
@@ -327,6 +328,7 @@ import {
 import { reportAppTelemetryEvent } from "@/lib/appTelemetry.js";
 import { useSessionSubscriptionErrorTelemetry } from "@/v4/telemetry/useSessionSubscriptionErrorTelemetry.js";
 import { useSessionOpenArmsTelemetry } from "@/v4/telemetry/useSessionOpenArmsTelemetry.js";
+import { ComposerTelemetryDock } from "@/v4/telemetry/zkali-dsh/index.js";
 import {
   parseV4VisibleSlashCommand,
   parseSelectionSideSlashCommand,
@@ -493,6 +495,8 @@ function createSessionErrorKey(
     error.detail ?? "",
   ].join(":");
 }
+
+const EMPTY_CONVERSATION_ROWS: readonly ConversationRow[] = [];
 
 const EMPTY_SUBAGENT_PROJECTION: NonNullable<ConversationSnapshot["subagents"]> = {
   revision: 0,
@@ -6621,6 +6625,12 @@ export function SessionPane({
           独立展示时抵消队列衔接输入框的负边距，不改变原命令或数据归属。 */}
       {blockingInteractionId && queueNode ? <div className="pb-7">{queueNode}</div> : null}
       {composerNode}
+      {!isFloatingPresentation && !blockingInteractionId && composerNode ? (
+        <ComposerTelemetryDock
+          rows={snapshot?.rows.window ?? EMPTY_CONVERSATION_ROWS}
+          snapshot={snapshot}
+        />
+      ) : null}
       {composerEdit.editSession?.conflictPreview ? (
         <ConversationFileRewindDialog
           variant="editConflict"

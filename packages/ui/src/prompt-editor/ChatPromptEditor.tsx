@@ -421,8 +421,8 @@ export function ChatPromptEditor({
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
         className={cn(
-          "relative flex flex-col gap-3 overflow-hidden rounded-2xl border-[0.5px] border-input-border bg-input p-3 shadow-(--shadow-composer-soft) transition-colors hover:border-input-border-hover focus-within:!border-input-border-focused focus-within:bg-input-focused",
-          isInline && "flex-row flex-wrap items-end gap-2 p-2",
+          "relative flex flex-col gap-3 overflow-hidden rounded-[26px] border border-input-border bg-input px-4 py-3 shadow-(--shadow-composer-soft) transition-[border-color,background-color,box-shadow] duration-150 hover:border-input-border-hover focus-within:!border-input-border-focused focus-within:bg-input-focused",
+          isInline && "flex-row flex-wrap items-end gap-2 rounded-2xl p-2",
           (isWorkspaceFileDropActive || isExternalFileDropActive) &&
             "border-brand bg-input-focused ring-1 ring-brand/30",
           shellClassName,

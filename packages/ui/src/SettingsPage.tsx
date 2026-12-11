@@ -1794,12 +1794,13 @@ export function SettingsPage({
                         className={cn(
                           SETTINGS_FRAME_CONTENT_CLASSNAME,
                           "flex flex-col gap-8",
+                          activeSection === "usage" && "max-w-[1160px]",
                           isMacDesktop && "pt-0",
                           // isWindowsDesktop && "pt-12",
                         )}
                       >
-                        {/* 数据同步自带标题与迁移入口，避免公共页头重复显示标题和间距。 */}
-                        {activeSection !== "dataSync" ? (
+                        {/* 数据同步与 Token 数据大屏自带标题与顶栏，避免公共页头重复显示标题和间距。 */}
+                        {activeSection !== "dataSync" && activeSection !== "usage" ? (
                           <div>
                             <div className="flex flex-wrap items-center justify-between gap-3">
                               <div className="flex min-w-0 flex-wrap items-center gap-3">
@@ -1814,13 +1815,6 @@ export function SettingsPage({
                                       id: activeSectionMeta.titleBadgeId,
                                     })}
                                   </span>
-                                ) : null}
-                                {activeSection === "usage" ? (
-                                  <SettingsUsageProviderTabs
-                                    activeTab={usageActiveTab}
-                                    codingPlanSources={usageCodingPlanSources}
-                                    onTabChange={handleUsageTabSelect}
-                                  />
                                 ) : null}
                               </div>
                             </div>

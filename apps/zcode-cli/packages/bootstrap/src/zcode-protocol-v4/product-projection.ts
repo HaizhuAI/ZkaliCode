@@ -8,7 +8,10 @@ import { PERMISSION_FULL_ACCESS_OPTION_ID } from "@zcode/shared/zcode-protocol-v
 // 覆盖：session/turn 生命周期、流式文本/思考、tool call 状态机、
 // 权限交互、turn-steer 队列、usage、错误态、迟到终态拒收、
 // compact marker、goal 状态机、fork marker。传输外壳（TopicFrame/subscribe）在后续片。
-import { pluginInstallRequestPayloadSchema } from "@zcode/shared/zcode-protocol-v4";
+import {
+  pluginInstallRequestPayloadSchema,
+  type TurnMetrics,
+} from "@zcode/shared/zcode-protocol-v4";
 import type {
   AssistantFeedbackUpdatedPayload,
   HighspeedMetricsUpdatedPayload,
@@ -765,6 +768,31 @@ export class ProductProjection {
   // Highspeed 分享需要的真实耗时由 CLI 事件聚合，避免 renderer 离场后丢失拆分数据。
   private highspeedModelDurationByTurnId = new Map<string, number>();
   private highspeedToolIntervalsByTurnId = new Map<string, Map<string, HighspeedToolInterval>>();
+  // ZkaliCode DSH 级单轮遥测聚合器（所有供应商通用：tok/s、TTFT、缓存命中率、Token 拆分、模型归属）。
+  private turnTelemetryByTurnId = new Map<
+    string,
+    {
+      stepStartedAt?: number;
+      stepFirstTokenAt?: number;
+      firstTokenAt?: number;
+      ttftMsSum: number;
+      ttftCount: number;
+      decodeDurationMs: number;
+      decodeOutputTokens: number;
+      modelDurationMs: number;
+      inputTokens: number;
+      outputTokens: number;
+      reasoningTokens: number;
+      cacheReadTokens: number;
+      cacheWriteTokens: number;
+      modelRequestCount: number;
+      toolCallCount: number;
+      subagentCount: number;
+      providerId?: string;
+      modelId?: string;
+      finishReason?: string;
+    }
+  >();
   // 投递语义侧表：TurnSteerQueued 时按事件 payload（或 followupMode 兜底）记录，
   // drain 时决定切轮 vs 内联；账本落地后以账本为准。
   private deliveryByPendingInputId = new Map<string, "guide" | "queue">();
@@ -1685,6 +1713,9 @@ export class ProductProjection {
         new Map([...intervals].map(([toolCallId, interval]) => [toolCallId, { ...interval }])),
       ]),
     );
+    clone.turnTelemetryByTurnId = new Map(
+      [...this.turnTelemetryByTurnId].map(([turnId, state]) => [turnId, { ...state }]),
+    );
     clone.deliveryByPendingInputId = new Map(this.deliveryByPendingInputId);
     clone.currentTurnId = this.currentTurnId;
     clone.currentTurnStartedModelOnly = this.currentTurnStartedModelOnly;
@@ -1737,6 +1768,7 @@ export class ProductProjection {
     this.currentProductTurnStartedAtMs = candidate.currentProductTurnStartedAtMs;
     this.highspeedModelDurationByTurnId = candidate.highspeedModelDurationByTurnId;
     this.highspeedToolIntervalsByTurnId = candidate.highspeedToolIntervalsByTurnId;
+    this.turnTelemetryByTurnId = candidate.turnTelemetryByTurnId;
     this.deliveryByPendingInputId = candidate.deliveryByPendingInputId;
     this.currentTurnId = candidate.currentTurnId;
     this.currentTurnStartedModelOnly = candidate.currentTurnStartedModelOnly;
@@ -3076,11 +3108,110 @@ export class ProductProjection {
 
   // ── 流式输出 ──
 
+  private getOrCreateTurnTelemetry(turnId: string) {
+    let state = this.turnTelemetryByTurnId.get(turnId);
+    if (!state) {
+      state = {
+        ttftMsSum: 0,
+        ttftCount: 0,
+        decodeDurationMs: 0,
+        decodeOutputTokens: 0,
+        modelDurationMs: 0,
+        inputTokens: 0,
+        outputTokens: 0,
+        reasoningTokens: 0,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 0,
+        modelRequestCount: 0,
+        toolCallCount: 0,
+        subagentCount: 0,
+        providerId: this.snapshot.config.provider || undefined,
+        modelId: this.snapshot.config.model || undefined,
+      };
+      this.turnTelemetryByTurnId.set(turnId, state);
+    }
+    return state;
+  }
+
+  private buildTurnMetricsSnapshot(
+    turnId: string,
+    extra?: { toolDurationMs?: number; activeMs?: number },
+  ): TurnMetrics | undefined {
+    const state = this.turnTelemetryByTurnId.get(turnId);
+    if (!state) return undefined;
+    const billedInput =
+      state.inputTokens > 0
+        ? state.inputTokens
+        : state.cacheReadTokens + state.cacheWriteTokens;
+    const uncachedInputTokens = Math.max(
+      0,
+      billedInput - state.cacheReadTokens - state.cacheWriteTokens,
+    );
+    const cacheHitRate =
+      billedInput > 0 ? Math.min(1, Math.max(0, state.cacheReadTokens / billedInput)) : null;
+    const avgTtftMs =
+      state.ttftCount > 0 ? Math.round(state.ttftMsSum / state.ttftCount) : undefined;
+    const effectiveDecodeMs =
+      state.decodeDurationMs > 0
+        ? state.decodeDurationMs
+        : state.modelDurationMs > 0
+          ? Math.max(1, state.modelDurationMs - (avgTtftMs ?? 0))
+          : extra?.activeMs && extra.activeMs > 0
+            ? Math.max(1, extra.activeMs - (extra.toolDurationMs ?? 0))
+            : 0;
+    const effectiveOutputForSpeed =
+      state.decodeOutputTokens > 0 ? state.decodeOutputTokens : state.outputTokens;
+    const tokensPerSecond =
+      effectiveDecodeMs > 0 && effectiveOutputForSpeed > 0
+        ? Math.round((effectiveOutputForSpeed / (effectiveDecodeMs / 1000)) * 10) / 10
+        : undefined;
+    return {
+      ...(state.providerId ? { providerId: state.providerId } : {}),
+      ...(state.modelId ? { modelId: state.modelId } : {}),
+      inputTokens: billedInput,
+      uncachedInputTokens,
+      outputTokens: state.outputTokens,
+      reasoningTokens: state.reasoningTokens,
+      cacheReadTokens: state.cacheReadTokens,
+      cacheWriteTokens: state.cacheWriteTokens,
+      ...(state.firstTokenAt !== undefined ? { firstTokenAt: state.firstTokenAt } : {}),
+      ...(avgTtftMs !== undefined ? { ttftMs: avgTtftMs } : {}),
+      ...(effectiveDecodeMs > 0 ? { decodeDurationMs: Math.round(effectiveDecodeMs) } : {}),
+      ...(state.modelDurationMs > 0 ? { modelDurationMs: Math.round(state.modelDurationMs) } : {}),
+      ...(extra?.toolDurationMs !== undefined
+        ? { toolDurationMs: Math.round(extra.toolDurationMs) }
+        : {}),
+      ...(tokensPerSecond !== undefined ? { tokensPerSecond } : {}),
+      cacheHitRate,
+      modelRequestCount: state.modelRequestCount,
+      toolCallCount: state.toolCallCount,
+      subagentCount: state.subagentCount,
+      ...(state.finishReason ? { finishReason: state.finishReason } : {}),
+    };
+  }
+
   private onModelNetworkStatus(event: SessionEvent): ConversationDelta[] {
     if (!this.acceptsActiveModelEvent(event)) return [];
     const payload = event.payload as ModelNetworkStatusPayload;
+    const isMainNetworkEvent =
+      payload.querySource === undefined || payload.querySource === "main_turn";
+    if (isMainNetworkEvent) {
+      const turnId = this.turnIdOf(event);
+      const telemetry = this.getOrCreateTurnTelemetry(turnId);
+      if (payload.providerId) telemetry.providerId = payload.providerId;
+      if (payload.modelId) telemetry.modelId = payload.modelId;
+      if (payload.type === "model_request_started") {
+        telemetry.stepStartedAt = this.ms(event);
+        telemetry.stepFirstTokenAt = undefined;
+      } else if (
+        (payload.type === "model_request_completed" || payload.type === "model_request_failed") &&
+        payload.durationMs !== undefined
+      ) {
+        telemetry.modelDurationMs += Math.max(0, payload.durationMs);
+      }
+    }
     if (
-      (payload.querySource === undefined || payload.querySource === "main_turn") &&
+      isMainNetworkEvent &&
       (payload.type === "model_request_completed" || payload.type === "model_request_failed") &&
       // 加速卡按 family 拆成了多个隐藏 Provider（zai/bigmodel），不能再和单个常量比较，
       // 否则 BigModel 账号的加速轮会被判成普通轮、节省时间恒为 0。
@@ -3252,6 +3383,26 @@ export class ProductProjection {
       return [];
     }
     const payload = fact.stream;
+    if (
+      (payload.kind === "text_delta" || payload.kind === "reasoning_delta") &&
+      typeof payload.delta === "string" &&
+      payload.delta.length > 0
+    ) {
+      const turnId = this.turnIdOf(event);
+      const telemetry = this.getOrCreateTurnTelemetry(turnId);
+      const eventMs = this.ms(event);
+      if (telemetry.stepFirstTokenAt === undefined) {
+        telemetry.stepFirstTokenAt = eventMs;
+        if (telemetry.firstTokenAt === undefined) {
+          telemetry.firstTokenAt = eventMs;
+        }
+        const startBase = telemetry.stepStartedAt ?? this.currentProductTurnStartedAtMs ?? undefined;
+        if (startBase !== undefined && eventMs >= startBase) {
+          telemetry.ttftMsSum += eventMs - startBase;
+          telemetry.ttftCount += 1;
+        }
+      }
+    }
     switch (payload.kind) {
       case "text_start":
         return this.openTextRow(event, fact);
@@ -5849,6 +6000,45 @@ export class ProductProjection {
     const usage = payload.usage as ModelUsage;
     const deltas: ConversationDelta[] = [];
     const turnId = this.turnIdOf(event);
+    const eventMs = this.ms(event);
+    if (isMainTurn) {
+      const telemetry = this.getOrCreateTurnTelemetry(turnId);
+      const stepIn = Math.max(0, Math.round(usage.inputTokens ?? 0));
+      const stepOut = Math.max(0, Math.round(usage.outputTokens ?? 0));
+      const stepReason = Math.max(0, Math.round(usage.reasoningTokens ?? 0));
+      const stepCacheRead = Math.max(0, Math.round(usage.cacheReadTokens ?? 0));
+      const stepCacheWrite = Math.max(0, Math.round(usage.cacheWriteTokens ?? 0));
+      telemetry.inputTokens += stepIn;
+      telemetry.outputTokens += stepOut;
+      telemetry.reasoningTokens += stepReason;
+      telemetry.cacheReadTokens += stepCacheRead;
+      telemetry.cacheWriteTokens += stepCacheWrite;
+      telemetry.modelRequestCount += 1;
+      telemetry.toolCallCount += Math.max(0, payload.toolCallCount ?? 0);
+      if (payload.stopReason) telemetry.finishReason = payload.stopReason;
+      if (!telemetry.providerId && this.snapshot.config.provider) {
+        telemetry.providerId = this.snapshot.config.provider;
+      }
+      if (!telemetry.modelId && this.snapshot.config.model) {
+        telemetry.modelId = this.snapshot.config.model;
+      }
+      if (telemetry.stepFirstTokenAt !== undefined && eventMs > telemetry.stepFirstTokenAt && stepOut > 0) {
+        telemetry.decodeDurationMs += eventMs - telemetry.stepFirstTokenAt;
+        telemetry.decodeOutputTokens += stepOut;
+      } else if (
+        telemetry.stepStartedAt !== undefined &&
+        eventMs > telemetry.stepStartedAt &&
+        stepOut > 0
+      ) {
+        telemetry.decodeDurationMs += eventMs - telemetry.stepStartedAt;
+        telemetry.decodeOutputTokens += stepOut;
+      }
+      telemetry.stepFirstTokenAt = undefined;
+      telemetry.stepStartedAt = undefined;
+    } else if (payload.querySource === "subagent") {
+      const telemetry = this.turnTelemetryByTurnId.get(turnId);
+      if (telemetry) telemetry.subagentCount += 1;
+    }
     const headerRowId = this.turnHeaderRowIdByTurnId.get(turnId);
     const headerRow = headerRowId !== undefined ? this.findRow(headerRowId) : undefined;
     if (headerRow?.kind === "turnHeader") {
@@ -5866,6 +6056,7 @@ export class ProductProjection {
             }
           : {};
       if (isMainTurn || "fileChanges" in fileChanges) {
+        const turnMetrics = isMainTurn ? this.buildTurnMetricsSnapshot(turnId) : undefined;
         deltas.push({
           op: "row.upserted",
           row: {
@@ -5874,7 +6065,10 @@ export class ProductProjection {
             // Bug 根因：Renderer 观察 running 快照的时机不可靠，continuous 可合并更新，
             // replayable 也可能首次恢复即终态。单 Turn token 必须在权威事件投影中累计。
             ...(isMainTurn
-              ? { outputTokens: (headerRow.outputTokens ?? 0) + (usage.outputTokens ?? 0) }
+              ? {
+                  outputTokens: (headerRow.outputTokens ?? 0) + (usage.outputTokens ?? 0),
+                  ...(turnMetrics ? { turnMetrics } : {}),
+                }
               : {}),
           },
         });
@@ -6482,6 +6676,13 @@ export class ProductProjection {
     const row = this.turnHeaderForEvent(event);
     if (!row) return [];
     const endedAt = this.ms(event);
+    const turnId = this.turnIdOf(event);
+    const resolvedActiveMs = activeMs ?? Math.max(0, endedAt - row.startedAt);
+    const finalTurnMetrics = this.buildTurnMetricsSnapshot(turnId, {
+      toolDurationMs: highspeedTiming?.toolDurationMs,
+      activeMs: resolvedActiveMs,
+    });
+    this.turnTelemetryByTurnId.delete(turnId);
     return [
       {
         op: "row.upserted",
@@ -6491,6 +6692,7 @@ export class ProductProjection {
           endedAt,
           ...(activeMs !== undefined ? { activeMs } : {}),
           ...highspeedTiming,
+          ...(finalTurnMetrics ? { turnMetrics: finalTurnMetrics } : {}),
           ...(historyRoundCount !== undefined ? { historyRoundCount } : {}),
           ...(row.workSegments
             ? {

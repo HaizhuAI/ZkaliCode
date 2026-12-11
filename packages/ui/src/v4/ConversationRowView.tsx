@@ -131,6 +131,7 @@ import { splitUserInputEpilogue } from "@/v4/ConversationUserInputEpilogue.js";
 import { ConversationHookDetailsAction } from "@/v4/ConversationHookDetailsAction.js";
 import { ConversationTimelineMarkerDivider } from "@/v4/ConversationShareReadonlyTimeline.js";
 import { formatMessageTimeLabel } from "@/v4/messageTimeLabel.js";
+import { TurnTelemetryFooter } from "@/v4/telemetry/zkali-dsh/index.js";
 import { parseConversationShareContext } from "@/lib/conversationShareContext.js";
 import {
   ForkDestinationMenu,
@@ -1332,6 +1333,10 @@ export const ConversationAssistantTextActions = memo(function ConversationAssist
   hookInvocations,
   sessionId,
   turnId,
+  turnHeader,
+  assistantModel,
+  turnToolCallCount = 0,
+  turnSubagentCount = 0,
   sourceCommandIds = EMPTY_SOURCE_COMMAND_IDS,
   sourceMessageId,
   onFork,
@@ -1347,6 +1352,10 @@ export const ConversationAssistantTextActions = memo(function ConversationAssist
   hookInvocations?: readonly HookInvocationRow[];
   sessionId?: string | null;
   turnId?: string;
+  turnHeader?: TurnHeaderRow;
+  assistantModel?: string | null;
+  turnToolCallCount?: number;
+  turnSubagentCount?: number;
   sourceCommandIds?: readonly string[];
   /**
    * 本轮发起命令（turnHeader.sourceCommandId），反馈埋点靠它关联到那一轮的 send_btn /
@@ -1519,6 +1528,13 @@ export const ConversationAssistantTextActions = memo(function ConversationAssist
       {timeLabel ? (
         <span className="select-none text-ui-sm text-foreground-subtlest">{timeLabel}</span>
       ) : null}
+      <TurnTelemetryFooter
+        header={turnHeader}
+        fallbackModel={assistantModel}
+        toolCallCount={turnToolCallCount}
+        subagentCount={turnSubagentCount}
+        compact={compactForRemoteControl}
+      />
       {turnId ? (
         <ConnectedBotGroupDeliveryAction turnId={turnId} sourceCommandIds={sourceCommandIds} />
       ) : null}

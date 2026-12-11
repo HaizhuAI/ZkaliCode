@@ -56,11 +56,11 @@ import { ProjectSidebarListHeader } from "@/project-sidebar/ProjectSidebarListHe
 import { ProjectSidebarNavigation } from "@/project-sidebar/ProjectSidebarNavigation.js";
 import { HomeOnlyWorkspaceRows } from "@/project-sidebar/HomeOnlyWorkspaceRows.js";
 import { WorkspaceSidebarFooter } from "@/WorkspaceSidebarFooter.js";
-import { SidebarBottomActivity } from "@/sidebar-activity/SidebarBottomActivity.js";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
 import { useTabStoreApi } from "@/store/TabStoreProvider.js";
 import { useZCodeSessionStore } from "@/store/zcodeSessionStore.js";
 import { useZCodeStore } from "@/store/StoreProvider.js";
+import { setPendingSettingsSectionIntent } from "@/lib/settingsNavigation.js";
 import { useCodingPlanUpgradeDialog } from "@/settings/CodingPlanUpgradeDialogProvider.js";
 export { attachRemoteProjectWorkspace } from "@/project-sidebar/remote-navigation.js";
 export { useRemoteWorkspaceConnectionGate } from "@/project-sidebar/useRemoteWorkspaceConnectionGate.js";
@@ -223,6 +223,14 @@ export const ProjectSidebar = memo(function ProjectSidebar(props: ProjectSidebar
   const openSettings = useCallback(() => {
     tabStore.getState().openSettingsTab();
   }, [tabStore]);
+  const openTelemetryDashboard = useCallback(() => {
+    setPendingSettingsSectionIntent("usage");
+    tabStore.getState().openSettingsTab();
+  }, [tabStore]);
+  const openAllinGateway = useCallback(() => {
+    setPendingSettingsSectionIntent("allinGw");
+    tabStore.getState().openSettingsTab();
+  }, [tabStore]);
   const changeLocale = useCallback(
     (value: string) => setLocalePreference(value as Locale | "system"),
     [setLocalePreference],
@@ -234,7 +242,7 @@ export const ProjectSidebar = memo(function ProjectSidebar(props: ProjectSidebar
     (providerId, funnelContext) => openCodingPlanUpgrade({ providerId, funnelContext }),
     [openCodingPlanUpgrade],
   );
-  const banner = useMemo(() => <SidebarBottomActivity />, []);
+  const banner = null;
   // 手机远控 home-only 没有 base attachment，也就没有项目契约；改用 relay 层工作区列表与重连入口。
   const homeOnlySwitcher = service ? undefined : props.webRemoteControlWorkspaceSwitcher;
   return (
@@ -251,7 +259,12 @@ export const ProjectSidebar = memo(function ProjectSidebar(props: ProjectSidebar
               className="absolute inset-0 flex min-h-0 flex-col"
             >
               {/* 原因：顶层新建显式传 null 会抹掉当前项目；省略归属，让 Root 与快捷键共用继承路径。 */}
-              <ProjectSidebarNavigation props={props} onCreate={props.onCreateTask} />
+              <ProjectSidebarNavigation
+                props={props}
+                onCreate={props.onCreateTask}
+                onOpenTelemetryDashboard={openTelemetryDashboard}
+                onOpenAllinGateway={openAllinGateway}
+              />
               <div
                 data-testid="sidebar-task-list-region"
                 className="flex min-h-0 flex-1 flex-col border-t border-border/50 pt-3 [anchor-name:--sidebar-task-list-divider]"
@@ -356,7 +369,7 @@ export const ProjectSidebar = memo(function ProjectSidebar(props: ProjectSidebar
                 onLocaleChange={changeLocale}
                 onThemeChange={changeTheme}
                 onSettingsButtonClick={openSettings}
-                onUsageClick={openSettings}
+                onUsageClick={openTelemetryDashboard}
                 onUpgradeClick={upgrade}
                 onLogin={props.onLogin}
                 onLogout={props.onLogout}

@@ -5,24 +5,23 @@
  */
 export const ZCODE_PREVIEW_IDENTITY_ENV = "ZCODE_PREVIEW_IDENTITY";
 
-// zkali 定制发行：产品身份更名为 zkali；appId 同步换成 dev.zkali.* 避免与上游
-// ZCode 安装互相覆盖。zcode:// deep link scheme、~/.zcode 数据目录、zcode.z.ai
-// 端点与 ZCODE_* 环境变量属于管道面，保持原名以保留账号登录与既有配置。
+// ZkaliCode 独立网安团队发行版：彻底脱离 ZCode 云端账号体系，产品身份为 ZkaliCode；
+// appId 使用 dev.zkalicode.* 与旧安装隔离，保留 ~/.zcode 数据目录以平滑承接本地会话与网关配置。
 const PRODUCTION_IDENTITY = Object.freeze({
   flavor: "production",
-  appId: "dev.zkali.app",
-  productName: "zkali",
-  linuxExecutableName: "zkali",
-  linuxPackageName: "zkali",
+  appId: "dev.zkalicode.app",
+  productName: "ZkaliCode",
+  linuxExecutableName: "zkalicode",
+  linuxPackageName: "zkalicode",
   cuaHelperInstallVariant: null,
 });
 
 const PREVIEW_IDENTITY = Object.freeze({
   flavor: "preview",
-  appId: "dev.zkali.app.preview",
-  productName: "zkali Preview",
-  linuxExecutableName: "zkali-preview",
-  linuxPackageName: "zkali-preview",
+  appId: "dev.zkalicode.app.preview",
+  productName: "ZkaliCode Preview",
+  linuxExecutableName: "zkalicode-preview",
+  linuxPackageName: "zkalicode-preview",
   cuaHelperInstallVariant: "preview",
 });
 

@@ -63,7 +63,30 @@ export const turnWorkSegmentSchema = z.object({
 });
 export type TurnWorkSegment = z.infer<typeof turnWorkSegmentSchema>;
 
-// turnHeader：product turn 边界 + 权威工时 + 每轮文件摘要。
+export const turnMetricsSchema = z.object({
+  providerId: z.string().optional(),
+  modelId: z.string().optional(),
+  inputTokens: z.number().int().nonnegative().optional(),
+  uncachedInputTokens: z.number().int().nonnegative().optional(),
+  outputTokens: z.number().int().nonnegative().optional(),
+  reasoningTokens: z.number().int().nonnegative().optional(),
+  cacheReadTokens: z.number().int().nonnegative().optional(),
+  cacheWriteTokens: z.number().int().nonnegative().optional(),
+  firstTokenAt: timestampSchema.optional(),
+  ttftMs: z.number().nonnegative().optional(),
+  decodeDurationMs: z.number().nonnegative().optional(),
+  modelDurationMs: z.number().nonnegative().optional(),
+  toolDurationMs: z.number().nonnegative().optional(),
+  tokensPerSecond: z.number().nonnegative().optional(),
+  cacheHitRate: z.number().min(0).max(1).nullable().optional(),
+  modelRequestCount: z.number().int().nonnegative().optional(),
+  toolCallCount: z.number().int().nonnegative().optional(),
+  subagentCount: z.number().int().nonnegative().optional(),
+  finishReason: z.string().optional(),
+});
+export type TurnMetrics = z.infer<typeof turnMetricsSchema>;
+
+// turnHeader：product turn 边界 + 权威工时 + 每轮文件摘要 + DSH 级单轮遥测指标。
 // guide 产生的内部折叠边界由 workSegments 表达；行归属仍由 CLI 决定，客户端零归属逻辑。
 export const turnHeaderRowSchema = z.object({
   ...rowBaseFields,
@@ -98,6 +121,8 @@ export const turnHeaderRowSchema = z.object({
   modelDurationMs: z.number().nonnegative().optional(),
   toolDurationMs: z.number().nonnegative().optional(),
   otherDurationMs: z.number().nonnegative().optional(),
+  // 单轮细粒度遥测（tok/s、TTFT、缓存命中率、Token 拆分、模型归属）；optional 兼容旧快照。
+  turnMetrics: turnMetricsSchema.optional(),
   // guide 不切 product turn；一个 drain 边界按 FIFO 取出全部已等待的 guide，它们共用首条开启的视觉工作段。
   // 普通 turn 缺省以保持旧 snapshot 兼容；一旦出现 guide，CLI 负责完整投影首段与后续段。
   workSegments: z.array(turnWorkSegmentSchema).optional(),

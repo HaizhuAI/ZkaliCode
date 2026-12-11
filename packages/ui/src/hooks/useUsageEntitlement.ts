@@ -172,8 +172,8 @@ export function useUsageEntitlementWithService(
     (store) => (store.user ? `${store.user.id}:${store.authSessionSeq}` : "signed-out"),
     "unscoped",
   );
-  const enabled =
-    (options.enabled ?? true) && Boolean(usageStatsService) && authScope !== "signed-out";
+  // ZkaliCode 已剥离 ZCode / BigModel 云端账号与套餐配额体系，本地自主运行时不发起云端权益轮询。
+  const enabled = false;
   const suppliedCacheKey = options.cacheKey?.trim() ?? "";
   const freshnessCacheKey =
     authScope === "unscoped" ? suppliedCacheKey : `${suppliedCacheKey}:auth:${authScope}`;

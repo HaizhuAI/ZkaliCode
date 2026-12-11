@@ -18,6 +18,7 @@ import {
 import {
   buildSessionQuotaBannerDismissKey,
   buildSessionQuotaBannerState,
+  HIDDEN_SESSION_QUOTA_BANNER_STATE,
   resolveQuotaBannerUpgradeProviderId,
   shouldOfferQuotaBannerUpgrade,
 } from "@/v4/sessionQuotaBannerState.js";
@@ -265,14 +266,14 @@ export function useV4SessionQuotaBanner(params: {
   }, [reminderOwner, state.reminderExpiresAt, state.reminderKey, state.reminderReferenceTime]);
 
   return {
-    state,
-    dismissKey,
-    dismissed,
+    // ZkaliCode 自主版不展示 ZCode Coding Plan / Start Plan 额度升级横幅。
+    state: HIDDEN_SESSION_QUOTA_BANNER_STATE,
+    dismissKey: null,
+    dismissed: true,
     dismiss,
     markShown,
-    takesOverError,
-    upgradeProviderId:
-      terminalPlan || !shouldOfferQuotaBannerUpgrade(state.kind) ? null : upgradeProviderId,
-    upgradeActionLabelId: maxPlan ? "chat.quota.action.renew" : "chat.quota.action.upgrade",
+    takesOverError: false,
+    upgradeProviderId: null,
+    upgradeActionLabelId: "chat.quota.action.upgrade" as const,
   } as const;
 }

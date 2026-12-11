@@ -88,6 +88,8 @@ export function MarketingTouchProvider({
   refreshStartEntitlementRef.current = startEntitlement.refresh;
   const identity = user?.id ?? "anonymous";
   const createRuntime = useCallback(() => {
+    // ZkaliCode 自主发行版停用 ZCode 云端营销弹窗与额度自动领取轮询。
+    if (desktop || !desktop) return null;
     const service = services.marketingTouchService;
     // 冷启动竞态修复：IntlProvider 读完 setting.json 之前 locale 只是占位初值（中文系统即 zh-CN），
     // 以前这时就创建 runtime 发 marketing/touch，X-Client-Language 会带错语言。等语言确定后再启动；

@@ -1,94 +1,166 @@
-# zkali
+<div align="center">
 
-**面向 AI 渗透、逆向、CTF 与授权红蓝队对抗的安全团队智能体发行版**——基于 [ZCode](https://github.com/zai-org/ZCode)（Apache-2.0）深度定制的开箱即用版本。
+<img src="./packages/ui/src/assets/zkalicode/emblem.jpg" alt="ZkaliCode Emblem" width="96" height="96" style="border-radius: 20px;" />
 
-A security-focused AI agent distribution built on ZCode: penetration testing, reverse engineering, CTF solving, and authorized red/blue team operations — batteries included.
+# ZkaliCode
 
-![zkali 主界面](docs/images/zkali-main.png)
+**面向网络安全团队的自主多智能体桌面工作台**
 
-## 特性 / Features
+*完整保留 ZCode v4 全系 Agent 引擎与 12 支网安专精智能体 · ChatGPT Windows 最新桌面美学重构 · 剔除 ZCode 账号与商业化体系 · DSH 级对话遥测 · Obsidian-Prism 光学 Token 数据大屏*
 
-### 内置安全团队 v2（全面适配 ZCode v4 多智能体 + UI Plugin + Dynamic Workflows）
-- **12 个专家子智能体**（ZCode v4 Profile 契约：全量 MCP 武器解锁、专属身份色、预挂载技能与项目级记忆）：
-  `zkali-recon`（侦察）· `zkali-web`（Web/API 渗透）· `zkali-pwn`（二进制利用）· `zkali-reverse`（逆向工程）· `zkali-mobile`（移动/APK/Frida）· `zkali-cloud`（云原生/K8s/供应链）· `zkali-ctf`（CTF 全题型）· `zkali-audit`（白盒代码审计）· `zkali-red`（授权红队）· `zkali-blue`（蓝队取证与规则）· `zkali-proxy`（隧道与代理轮换）· `zkali-report`（CVSS v3.1 评估总编）
-- **原生「网安作战台 (War Room)」会话侧栏 UI 插件**：基于 ZCode v4 MCP Apps 协议（`ui://zkali/warroom.html`），实时展示工作区作战态势、本地号池/网关在线状态、战果时间线（支持一键引用至对话上下文与派发深挖）、密码/CVSS/CIDR/载荷工作台与小队一键派单
-- **14 个领域技能**（含 ZCode v4 `Dynamic Workflows` 多阶段并行安全流水线模板 `zkali-workflows`）与 **12 个战术斜杠命令**（`/recon /bootscope /reverse /pwn /mobile /cloud /ctf /audit /redops /secflow /report /engagement`）
-- **zkali-toolbox v2 零依赖安全武器库（10 项 MCP 工具）**：
-  - `zkali_detect`（毫秒级无子进程探测 8 类 180+ 安全二进制）· `zkali_run`（白名单无 Shell 注入受控执行）
-  - `zkali_http`（战术 HTTP/API 重放、逐跳重定向、TLS 证书 SAN 提取、安全响应头与 CORS 反射越权审计、HTTP/SOCKS5 代理）
-  - `zkali_recon_net`（纯 Node 高并发 TCP 端口/Banner 扫描 + DNS 全记录解析与泛解析过滤子域枚举）
-  - `zkali_bootscope`（Spring Boot Actuator/Swagger/Druid 67 条未授权端点与绕过变体扫描）
-  - `zkali_binary_inspect`（纯 Node ELF/PE/Mach-O/APK/IPA 保护机制、区段香农熵、加固壳/Flutter/IL2CPP 特征与高价值字符串静态分诊）
-  - `zkali_secret_scan`（云厂商 AKSK、私钥、Token、数据库连接串与高危 SAST Sink 高速扫描）
-  - `zkali_crypto`（编解码、CRC32/MD5~SHA3、HMAC、AES-CBC/ECB/GCM、RC4、XOR 爆破、JWT 解析与签发）
-  - `zkali_payload`（靶场反连命令对、Web 验证向量、CIDR 计算、标准 CVSS v3.1 精确算分、YARA/Sigma/Suricata 检测规则生成）
-  - `zkali_journal`（作战时间线留痕与工作区生命周期管理，自动生成 `.zkali/.gitignore` 防敏感战果误提交 Git）
+[![Architecture](https://img.shields.io/badge/Engine-ZCode%20v4%20Agent-10A37F?style=flat-square)](#核心架构与能力保留)
+[![UI Theme](https://img.shields.io/badge/UI-ChatGPT%20Win%20Fluent-212121?style=flat-square)](#界面与视觉重构)
+[![Telemetry](https://img.shields.io/badge/Telemetry-DSH%20%2B%20Obsidian%20Prism-38BDF8?style=flat-square)](#dsh-风格对话遥测与-obsidian-prism-数据大屏)
+[![Autonomous](https://img.shields.io/badge/Auth-100%25%20Local%20Autonomous-818CF8?style=flat-square)](#彻底剔除-zcode-账号与商业化体系)
+[![MCP](https://img.shields.io/badge/MCP-zkali--toolbox%20v2%20(10%20Tools)-F59E0B?style=flat-square)](#12-支网安专精智能体与-10-件零依赖-mcp-武器库)
 
-### Allin 聚合网关（26 家供应商统一出口）
+</div>
 
-移植自 All In APK 的本地聚合网关，随应用自动驻留 `127.0.0.1:17332`：把多家供应商账号统一成 OpenAI/Anthropic 兼容端点，并自动注册为「Allin 聚合网关」模型供应商。
+---
 
-![Allin 聚合网关设置页](docs/images/allin-gw-overview.png)
+## 项目定位
 
-- **一键授权**：点「登录授权」→ 网关生成带设备识别码的授权 URL 并自动打开浏览器 → 登录完成后网关自动轮询回收账号入池，无需手动复制 cookie/token
-- **三种授权形态**：设备轮询流（WorkBuddy / CatPaw / Copilot…）、本地回环回调（Trae / Raccoon / Codex…）、内置 WebView 登录窗（DeepSeek 网页版…）；手动粘贴凭据仅作兜底
-- **26 家供应商 / 136 个模型**：`provider/model` 精确路由 + `auto`·`smart-coding`·`reasoning` 分组按序回退
-- **账号池**：游标轮询 + 401/403/429/5xx 分档冷却回退；HTTP/SOCKS5 出口代理批量导入、连通性测试、一键分配
-- **DeepSeek Web PoW**：完整移植 `DeepSeekHashV1` 工作量证明（SHA3-256 标准向量对拍通过）
+**ZkaliCode** 是由 [HaizhuAI/Zkali](https://github.com/HaizhuAI/Zkali) 演进而来的全新独立开源仓库。在 **100% 保留 ZCode v4 全系 Agent 调度内核、12 支网安专精智能体、14 项网安技能、12 条作战斜杠命令、`zkali-toolbox` v2（10 件纯 Node 零依赖 MCP 工具）、War Room 战情室 UI 插件、Allin 多源聚合网关与 OpenCodeZen 免费池** 的基础上，完成了四项深度工程重构：
 
-![一键授权实跑：设备流授权 URL 自动生成 + 自动轮询](docs/images/allin-auth-deviceflow.png)
+1. **彻底去除 ZCode 云端账号体系与商业化干扰**：移除启动登录墙、OAuth 自动轮询、Coding Plan / Start Plan 额度横幅、云端营销弹窗、云端同步/分享与远端 ARMS 埋点；启动即直达本地自主作战工作台，自由接入 Allin Gateway、OpenCodeZen 免费池、Ollama 本地模型或任意 OpenAI / Anthropic 协议接口。
+2. **ChatGPT 最新版 Windows 客户端视觉重构**：全套重构明暗双主题色阶（Obsidian Graphite 暗色 `#212121 / #171717 / #2F2F2F` 与 Daylight Crystal 亮色 `#FFFFFF / #F9F9F9 / #F4F4F4`）、极简单行顶栏、`26px` 悬浮圆角胶囊输入框与本地身份底栏，并沉淀经 `@google/design.md` 校验的 [DESIGN.md](./docs/zkalicode/DESIGN.md) 设计规范与 NanoBanana 3 原创品牌视觉资产。
+3. **DSH（DeepSeek Harness）风格实时对话遥测**：从 SQLite 会话存储、CLI Protocol v4 `TurnHeaderRow.turnMetrics` 到渲染层全链路打通，在每条回复下方与悬浮输入框正下方常驻展示 **解码速率（`tok/s`）**、**首字延迟（`TTFT`）**、**诚实 Prompt 缓存命中率（绝不将非 100% 命中虚报为 `100%`）**、四段耗时分布条（`TTFT / Decode / Tool / Other`）、**流体玻璃瓶上下文水位计** 与 **逐轮统计弹窗（DSH Statistics）**。
+4. **Obsidian-Prism 风格 Token 与网安作战数据大屏**：借鉴 [RMvdesi/obsidian-prism](https://github.com/RMvdesi/obsidian-prism) 光学暗玻璃与浅水流体美学，基于纯本地 SQLite 与零第三方图表依赖的内联 SVG，构建含动态浅水缓存玻璃瓶、双轴 Token 吞吐/缓存命中率曲线、52 周热力图、24h 作战节律脉冲、模型 `tok/s` 吞吐矩阵与网安 MCP 工具遥测的数据大屏。
 
-ZCode 供应商支持 Z.ai / BigModel 双站点选择，亦可批量导入 API Key：
+---
 
-![ZCode 双站点授权卡片](docs/images/allin-zcode-card.png)
+## 界面展示（实机渲染截图）
 
-网关启用后自动注册为模型供应商（`http://127.0.0.1:17332/v1`），136 个 `provider/model` 模型带真实 contextWindow 全量可选：
+### 1. ChatGPT Windows 极简暗色工作台 + DSH 对话遥测
 
-![Allin 自动注册为模型供应商](docs/images/allin-provider-detail.png)
+> 每轮助手回复下方实时呈现 `tok/s`、`TTFT`、诚实 `缓存命中率` 与可点击的 `用量 XX.XK tok` 胶囊；悬浮圆角胶囊输入框正下方常驻 **DSH 三段遥测停靠条**（`轮/步 · tok/s`、`Token 总量 · 缓存命中 %`、动态流体上下文玻璃瓶与 `数据大屏` 一键直达）。
 
-### OpenCodeZen 免费号池
+![ZkaliCode ChatGPT Windows Dark Workspace](./docs/images/zkalicode-chat-dark.png)
 
-本机 `127.0.0.1:17331` 常驻 OpenAI 兼容网关：多设备身份（UUID）轮询 OpenCode Zen 免费模型，自动注册为模型供应商；支持设备批量导入、出口代理池与每设备代理绑定。
+### 2. DSH 单轮遥测展开卡 & 会话逐轮统计分析（DSH Statistics）
 
-![OpenCodeZen 号池](docs/images/opencodezen-pool.png)
+<details open>
+<summary><strong>点击查看单轮详情浮层（四段耗时分布条 + 精确 Input / Cache Read / Cache Write / Reasoning 拆分）</strong></summary>
 
-### Universal Kernel 预置（自适应上下文窗口与去重）
-`universal-kernel-v31.md`（277 KB）逐字节内嵌于 `@zcode/shared`：
-- **单份去重常驻**：主会话默认注入系统提示词稳定段并自动剔除 `meta_user` 重复兜底副本，工作区 `AGENTS.md` 与用户自定义 `~/.zcode/AGENTS.md` 原样叠加
-- **小窗口自适应**：上下文窗口 `< 160k` 的模型自动切换为 ~32 KB 高杠杆紧凑前缀，`>= 160k` 模型使用完整 277 KB 内核；子智能体默认跳过重复注入以节省并行上下文预算
+![ZkaliCode DSH Turn Telemetry Popover](./docs/images/zkalicode-telemetry-popover.png)
 
-### 额度自动领取
-登录态下营销投递命中 `claim_zcode_plan` 动作（晚间 20:00-23:00 的 GLM 免费额度弹窗/banner）即自动走原 verify→submit→权益刷新链路，未登录静默跳过。
+</details>
 
-### 壁纸主题模块
-设置 → 外观 → 壁纸：6 张程序化生成原创 4K SVG 壁纸（蜂窝徽记 / 终端磷光 / 信号雨 / 电路板 / 等高山脊 / 霓虹地平线），画布玻璃透视 + 模糊/遮罩双滑杆，跨窗口同步。生成器见 `packages/ui/scripts/generate-wallpapers.mjs`。
+> 点击输入框底部停靠条中的「逐轮统计详情」，弹出 DSH 同款逐轮统计表：支持「单轮输入 / 累计总量」切换、平方根缩放的四段阶段耗时条、`<50%` 缓存命中告警色标与全会话汇总行。
 
-### 品牌
-产品身份全面更名 `zkali` / `zkali Preview`；**账号登录体系完整保留**（`zcode://` OAuth、`zcode.z.ai`、`~/.zcode`、`ZCODE_*` 环境变量、wire 协议串均未动）。
+![ZkaliCode DSH Session Turn-by-Turn Statistics](./docs/images/zkalicode-stats-modal.png)
 
-## 构建 / Build
+### 3. Obsidian-Prism 风格 Token 与网安作战数据大屏
+
+> 顶部融合 NanoBanana 3 棱镜光学视觉资产、动态浅水缓存玻璃瓶（实时反映 Prompt 缓存复用率与已节省 Token）与 2×2 核心遥测 KPI；中段采用零依赖双轴 SVG 堆叠柱与平滑发光曲线同时观测每日吞吐与缓存效率。
+
+![ZkaliCode Obsidian-Prism Token Dashboard Top](./docs/images/zkalicode-token-dashboard.png)
+
+> 下半区整合 52 周活跃热力图、24 小时作战节律脉冲、模型与聚合路由吞吐矩阵（精确对比 `tok/s` / `TTFT` / `缓存命中率`），以及自动识别 `zkali_*` 专精武器的网安 MCP 工具链调用遥测。
+
+![ZkaliCode Obsidian-Prism Dashboard Matrix](./docs/images/zkalicode-dashboard-matrix.png)
+
+### 4. Daylight Crystal 亮色主题双视图一致性
+
+| ChatGPT Windows 亮色主工作台 | Daylight Crystal 亮色数据大屏 |
+| :---: | :---: |
+| ![ZkaliCode Chat Light](./docs/images/zkalicode-chat-light.png) | ![ZkaliCode Dashboard Light](./docs/images/zkalicode-dashboard-light.png) |
+
+---
+
+## 核心重构一览
+
+### 彻底剔除 ZCode 账号与商业化体系
+
+| 模块 | 改造结果 | 关键代码位置 |
+| :--- | :--- | :--- |
+| 启动登录守卫与欢迎页 | 启动直接进入本地自主工作台，无 OAuth 登录墙与 Welcome 拦截 | [Root.tsx](./packages/ui/src/Root.tsx) / [useProviderAvailabilityLoginEntryGuard.ts](./packages/ui/src/root/useProviderAvailabilityLoginEntryGuard.ts) |
+| OAuth 恢复与云端权益轮询 | 停用 `zcode.z.ai` OAuth 静默恢复与 `useUsageEntitlement` 套餐轮询 | [useRootOAuthEffects.ts](./packages/ui/src/root/useRootOAuthEffects.ts) / [useUsageEntitlement.ts](./packages/ui/src/hooks/useUsageEntitlement.ts) |
+| 商业化弹窗与营销横幅 | 移除营销触达、侧栏底部领 Token 横幅与 Coding Plan 额度提醒 | [MarketingTouchProvider.tsx](./packages/ui/src/components/marketing-touch/MarketingTouchProvider.tsx) / [useV4SessionQuotaBanner.ts](./packages/ui/src/v4/useV4SessionQuotaBanner.ts) |
+| 侧栏底栏与设置页收敛 | 重构为「ZkaliCode · 自主网安工作台 · Local」身份卡；移除云同步与分享 | [WorkspaceSidebarFooter.tsx](./packages/ui/src/WorkspaceSidebarFooter.tsx) / [settingsPageConfig.ts](./packages/ui/src/settings/settingsPageConfig.ts) |
+| 远端监控脱敏 | 禁用阿里云 ARMS 远端 RUM 上报，全部遥测留存本地 SQLite | [appARMSBootstrap.ts](./packages/desktop/src/main/appARMSBootstrap.ts) |
+
+### DSH 风格对话遥测与 Obsidian-Prism 数据大屏
+
+- **全链路真实遥测管道**：
+  - 协议契约：在 [rows.ts](./packages/shared/src/zcode-protocol-v4/rows.ts) 新增 `TurnMetrics` Schema 并挂载至 `TurnHeaderRow.turnMetrics`；在 [usage-stats.ts](./packages/shared/src/usage-stats.ts) 扩展 `avgTokensPerSecond`、每模型 `cacheHitRate / avgTimeToFirstTokenMs / avgTokensPerSecond`、`dailyTelemetry` 与 `hourlyActivity`。
+  - 实时流式采集与冷加载回填：[product-projection.ts](./apps/zcode-cli/packages/bootstrap/src/zcode-protocol-v4/product-projection.ts) 在首字流式帧精确记录 `TTFT`、`decodeDurationMs`、`tok/s` 与缓存命中率；[transcript-hydration.ts](./apps/zcode-cli/packages/bootstrap/src/zcode-protocol-v4/transcript-hydration.ts) 从 SQLite 持久化消息恢复历史轮次指标；[usage.ts](./apps/zcode-cli/packages/adapters/src/storage/session-store/repositories/usage.ts) 直接在现有 SQLite 表上聚合全局统计（**零 Schema 破坏性变更**）。
+  - 受管 UI 模块：
+    - `zkali-dsh-telemetry`（[packages/ui/src/v4/telemetry/zkali-dsh/](./packages/ui/src/v4/telemetry/zkali-dsh/CONTRACT.md)）：`TurnTelemetryFooter`、`ComposerTelemetryDock`、`SessionStatsDialog` 与诚实格式化库 `dshFormatters.ts`（带 6 项单元测试）。
+    - `obsidian-prism-dashboard`（[packages/ui/src/settings/usage-stats/prism/](./packages/ui/src/settings/usage-stats/prism/CONTRACT.md)）：`ObsidianPrismHero`、`DailyVelocityCacheChart`、`HourlyPulseCard`、`ModelThroughputMatrix`、`SecurityToolArsenalCard`。
+
+### 界面与视觉重构
+
+- 完整设计令牌与交互规范已落盘并通过 `@google/design.md` 校验（0 Error）：[docs/zkalicode/DESIGN.md](./docs/zkalicode/DESIGN.md)
+- 内置 3 张由 **NanoBanana 3** 生成的专属视觉资产（[emblem.jpg](./packages/ui/src/assets/zkalicode/emblem.jpg)、[prism-dark.jpg](./packages/ui/src/assets/zkalicode/prism-dark.jpg)、[prism-light.jpg](./packages/ui/src/assets/zkalicode/prism-light.jpg)），并同步注册至 ZkaliCode 内置壁纸库（[wallpapers.ts](./packages/ui/src/zkali-wallpaper/wallpapers.ts)）。
+
+---
+
+## 核心架构与能力保留
+
+ZkaliCode 完整保留了原 Zkali / ZCode v4 的全部网络安全自主作战底座：
+
+### 12 支网安专精智能体与 10 件零依赖 MCP 武器库
+
+- **12 支网安子代理**（`apps/zcode-cli/packages/zkali-plugin/plugin-source/agents/`）：`zkali-recon`（侦察测绘）、`zkali-web`（Web 攻防）、`zkali-pwn`（二进制利用）、`zkali-reverse`（逆向分析）、`zkali-mobile`（移动安全）、`zkali-cloud`（云原生与 K8s 安全）、`zkali-ctf`（CTF 自动化解题）、`zkali-audit`（源码审计）、`zkali-red`（红队链路编排）、`zkali-blue`（蓝队响应与规则生成）、`zkali-proxy`（流量与代理分析）、`zkali-report`（渗透报告与复盘）。
+- **10 件零外部依赖 MCP 工具（`zkali-toolbox` v2.0.0）**：`zkali_detect`、`zkali_recon_net`、`zkali_http`、`zkali_crypto`、`zkali_payload`、`zkali_binary_inspect`、`zkali_secret_scan`、`zkali_journal`、`zkali_warroom_open`、`zkali_warroom_snapshot`，配合作战室实时图谱插件（`ui://zkali/warroom.html`）。
+- **14 项网安专精技能 & 12 条斜杠作战命令** + **Universal Kernel v31**（提示词去重与小上下文窗口自适应）。
+- **多源自主模型路由**：内置 **Allin Gateway（`:17332`）**、**OpenCodeZen 免费池（`:17331`）** 与任意自定义 OpenAI / Anthropic / Ollama 供应商支持。
+
+---
+
+## 快速开发与验证
+
+### 环境要求
+
+- Node.js `>= 22`（推荐 `24.x`）
+- `pnpm 10.x`
+
+### 安装与启动
 
 ```bash
-pnpm bootstrap
+# 1. 克隆仓库并安装依赖
+git clone https://github.com/HaizhuAI/ZkaliCode.git
+cd ZkaliCode
+pnpm install
 
-# CLI 单文件 SEA（六目标）
-pnpm --dir apps/zcode-cli --filter @zcode/cli sea --all
+# 2. 构建共享协议与 CLI 引擎
+pnpm exec tsc -b packages/shared --force
+pnpm --filter "@zcode/bootstrap..." build
 
-# 桌面版
-pnpm --filter @zcode/desktop bundle -- --os win --arch x64
-pnpm --filter @zcode/desktop bundle -- --os linux --arch x64
+# 3. 启动桌面端开发模式（直达本地自主工作台）
+pnpm run dev:desktop
+
+# 或启动 Web 端开发模式
+pnpm run dev:web
 ```
 
-产物：`zkali-<os>-<arch>` SEA 单文件（win/linux/darwin × x64/arm64）、`zkali Preview-*-TEST.exe` NSIS 安装器、`zkali-preview` Linux 桌面（unpacked/tar.gz）。发布见 [Releases](https://github.com/HaizhuAI/Zkali/releases)。
+### 质量校验与单元测试
 
-## 文档 / Docs
+```bash
+# 代码规范与边界检查
+pnpm run lint
 
-- v2.0 架构适配与网安团队升级规格：[2026-12-06-zkali-v2-zcode-v4-architecture-spec.md](docs/zkali/2026-12-06-zkali-v2-zcode-v4-architecture-spec.md)
-- Allin 聚合网关规格：[2026-11-18-allin-gateway-spec.md](docs/zkali/2026-11-18-allin-gateway-spec.md)
-- OpenCodeZen 免费号池规格：[2026-11-08-opencodezen-pool-spec.md](docs/zkali/2026-11-08-opencodezen-pool-spec.md)
-- 初版内置安全团队规格：[2026-11-04-zkali-plugin-version-1-0-0-spec.md](docs/zkali/2026-11-04-zkali-plugin-version-1-0-0-spec.md)
-- 上游 ZCode 原始 README：[README.upstream.md](README.upstream.md)；当前同步基线 **ZCode v4.0.0**（`a4b44451`）
+# TypeScript 类型检查（含 @zcode/ui）
+pnpm exec tsc -b packages/shared packages/ui --pretty false
 
-## 许可 / License
+# SQLite Schema 兼容性契约检查
+pnpm run db:schema:check
 
-Apache-2.0（随上游）。zkali 新增代码与资产同许可分发；内置壁纸为本仓程序化生成的原创资产。
+# 架构受管模块与治理校验
+pnpm run test:architecture
+pnpm run architecture:check -- --changed
+
+# Zkali 网安 MCP 武器库 + DSH 遥测格式化单元测试
+node --import tsx --test apps/zcode-cli/packages/zkali-plugin/test/zkali-v2.test.mjs
+node --import tsx --test apps/zcode-cli/packages/zkali-plugin/test/zkalicode-telemetry.test.mjs
+
+# DESIGN.md 规范静态检查
+npx -y -p "@google/design.md" designmd lint docs/zkalicode/DESIGN.md
+```
+
+---
+
+## 安全与合规声明
+
+ZkaliCode 面向授权渗透测试、安全研发、蓝队应急响应与 CTF 竞赛训练设计。请在明确获得书面授权的目标环境内使用全部安全探测与验证工具，严格遵守所在司法辖区法律法规。

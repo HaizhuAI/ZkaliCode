@@ -1,8 +1,8 @@
 {
   "name": "@zcode/desktop",
   "private": true,
-  "description": "zkali Desktop App",
-  "author": "zkali",
+  "description": "ZkaliCode Desktop App",
+  "author": "ZkaliCode",
   "type": "module",
   "main": "out/main/index.js",
   "imports": {
@@ -141,5 +141,5 @@
     "wdio-electron-service": "^9.2.1",
     "webdriverio": "^9.27.0"
   },
-  "productName": "zkali"
+  "productName": "ZkaliCode"
 }

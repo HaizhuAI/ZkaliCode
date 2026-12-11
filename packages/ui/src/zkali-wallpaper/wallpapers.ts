@@ -1,6 +1,8 @@
-// 内置壁纸目录：由 scripts/generate-wallpapers.mjs 程序化生成的原创 SVG。
+// 内置壁纸目录：包含 NanoBanana 3 生成的 Obsidian Prism / Daylight Crystal 光学壁纸及原创 SVG。
 // ?url 导入交给 vite 打包为资源 URL，桌面与 Web 同一条路径。
 
+import prismDarkUrl from "@/assets/zkalicode/prism-dark.jpg?url";
+import prismLightUrl from "@/assets/zkalicode/prism-light.jpg?url";
 import neonHorizonUrl from "@/assets/wallpapers/neon-horizon.svg?url";
 import signalRainUrl from "@/assets/wallpapers/signal-rain.svg?url";
 import circuitBoardUrl from "@/assets/wallpapers/circuit-board.svg?url";
@@ -16,6 +18,8 @@ export interface ZkaliWallpaper {
 }
 
 export const ZKALI_WALLPAPERS: readonly ZkaliWallpaper[] = [
+  { id: "prism-dark", url: prismDarkUrl, baseColor: "#0d1117" },
+  { id: "prism-light", url: prismLightUrl, baseColor: "#f7f8fa" },
   { id: "hex-mesh", url: hexMeshUrl, baseColor: "#08131d" },
   { id: "zkali-terminal", url: zkaliTerminalUrl, baseColor: "#04090e" },
   { id: "signal-rain", url: signalRainUrl, baseColor: "#020806" },

@@ -1511,6 +1511,13 @@ interface TurnOutputCollection {
   toolCallCount: number;
   historyRoundCount: number;
   turnEndedAtMs: number;
+  usage: {
+    inputTokens: number;
+    outputTokens: number;
+    reasoningTokens: number;
+    cacheReadTokens: number;
+    cacheWriteTokens: number;
+  };
 }
 
 /** 收集一轮的 assistant 输出（直到下一个轮边界）；普通轮与 preface 轮共用。 */
@@ -1536,6 +1543,13 @@ function collectTurnOutput(options: {
   let toolCallCount = 0;
   let historyRoundCount = 0;
   let turnEndedAtMs = options.turnStartedAtMs;
+  const aggregatedUsage = {
+    inputTokens: 0,
+    outputTokens: 0,
+    reasoningTokens: 0,
+    cacheReadTokens: 0,
+    cacheWriteTokens: 0,
+  };
   while (index < messages.length && !isTurnBoundaryStarter(messages[index]!)) {
     const message = messages[index]!;
     if (isProviderContextOnlyAssistant(message)) {
@@ -1640,6 +1654,17 @@ function collectTurnOutput(options: {
     // 新 transcript 在最终 assistant anchor 固化精确值；旧 transcript 才按独立
     // assistant history 条目做兼容计数。
     historyRoundCount = message.info.anchor?.historyRoundCount ?? historyRoundCount + 1;
+    if (message.info.tokens) {
+      const t = message.info.tokens;
+      const cacheRead = Math.max(0, Math.round(t.cache?.read ?? 0));
+      const cacheWrite = Math.max(0, Math.round(t.cache?.write ?? 0));
+      const rawInput = Math.max(0, Math.round(t.input ?? 0));
+      aggregatedUsage.inputTokens += rawInput > 0 ? rawInput : cacheRead + cacheWrite;
+      aggregatedUsage.outputTokens += Math.max(0, Math.round(t.output ?? 0));
+      aggregatedUsage.reasoningTokens += Math.max(0, Math.round(t.reasoning ?? 0));
+      aggregatedUsage.cacheReadTokens += cacheRead;
+      aggregatedUsage.cacheWriteTokens += cacheWrite;
+    }
     const messageEnd = messageEndAtMs(message);
     if (messageEnd !== undefined) {
       turnEndedAtMs = Math.max(turnEndedAtMs, messageEnd);
@@ -1709,6 +1734,7 @@ function collectTurnOutput(options: {
     toolCallCount,
     historyRoundCount,
     turnEndedAtMs,
+    usage: aggregatedUsage,
   };
 }
 
@@ -1826,6 +1852,7 @@ export function synthesizeEventsFromMessages(
     historyRoundCount: number;
     turnStartedAtMs: number;
     turnEndedAtMs: number;
+    usage?: TurnOutputCollection["usage"];
   }): void => {
     if (input.failure) {
       // provider 首字前失败只持久化在 assistant.info.error，旧 cold 路径
@@ -1839,20 +1866,29 @@ export function synthesizeEventsFromMessages(
       );
       return;
     }
+    const hydratedUsage = input.usage ?? {
+      inputTokens: 0,
+      outputTokens: 0,
+      reasoningTokens: 0,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+    };
     push(
       SessionEventType.ModelComplete,
       {
         content: "",
         stopReason: "end_turn",
         querySource: "main_turn",
+        toolCallCount: input.toolCallCount,
         // 冷恢复曾把合成事件的窗口固定成 20 万，覆盖同一模型在
         // workspace provider registry 中的 1M 能力；这里沿用调用方解析出的当前模型真值。
         contextWindow,
         usage: {
-          inputTokens: 0,
-          outputTokens: 0,
-          cacheReadTokens: 0,
-          cacheWriteTokens: 0,
+          inputTokens: hydratedUsage.inputTokens,
+          outputTokens: hydratedUsage.outputTokens,
+          reasoningTokens: hydratedUsage.reasoningTokens,
+          cacheReadTokens: hydratedUsage.cacheReadTokens,
+          cacheWriteTokens: hydratedUsage.cacheWriteTokens,
         },
         ...(input.fileChanges ? { fileChanges: input.fileChanges } : {}),
       },
@@ -1970,6 +2006,7 @@ export function synthesizeEventsFromMessages(
         historyRoundCount: collected.historyRoundCount,
         turnStartedAtMs,
         turnEndedAtMs: collected.turnEndedAtMs,
+        usage: collected.usage,
       });
       continue;
     }
@@ -2029,6 +2066,7 @@ export function synthesizeEventsFromMessages(
           historyRoundCount: collected.historyRoundCount,
           turnStartedAtMs,
           turnEndedAtMs: collected.turnEndedAtMs,
+          usage: collected.usage,
         });
         continue;
       }
@@ -2073,6 +2111,7 @@ export function synthesizeEventsFromMessages(
         historyRoundCount: collected.historyRoundCount,
         turnStartedAtMs,
         turnEndedAtMs: collected.turnEndedAtMs,
+        usage: collected.usage,
       });
       continue;
     }
@@ -2134,6 +2173,7 @@ export function synthesizeEventsFromMessages(
       historyRoundCount: collected.historyRoundCount,
       turnStartedAtMs,
       turnEndedAtMs: collected.turnEndedAtMs,
+      usage: collected.usage,
     });
   }
 

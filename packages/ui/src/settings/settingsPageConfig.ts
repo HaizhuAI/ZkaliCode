@@ -1,6 +1,5 @@
 import {
   Archive,
-  Share2,
   Folders,
   Monitor,
   Moon,
@@ -24,7 +23,6 @@ import {
   HardDrive,
   Keyboard,
   FileSearch,
-  RefreshCw,
   User,
 } from "lucide-react";
 import { isSettingsSectionEnabled, type SettingsSectionId } from "@/lib/settingsNavigation.js";
@@ -194,14 +192,7 @@ const BASE_SETTINGS_SECTIONS: SettingsSectionDefinition[] = [
     titleId: "settings.workspaceFileSearch.title",
     groupId: "basics",
   },
-  // 数据同步是「数据与统计」的第一项（docs/remote/data-sync.md），仅桌面端显示。
-  {
-    id: "dataSync",
-    icon: RefreshCw,
-    titleId: "remoteSync.title",
-    contentTitleId: "remoteSync.title",
-    groupId: "dataAndStats",
-  },
+  // ZkaliCode 自主模式仅保留本地与团队核心数据统计项（移除依赖 ZCode 云端账号的 dataSync 与 shares）。
   {
     id: "usage",
     icon: BarChart3,
@@ -219,13 +210,6 @@ const BASE_SETTINGS_SECTIONS: SettingsSectionDefinition[] = [
     id: "archives",
     icon: Archive,
     titleId: "archives.nav",
-    groupId: "dataAndStats",
-  },
-  // 分享管理排在归档管理之后，仅桌面端（docs/conversation-share-v1.md「设置页分享管理」）。
-  {
-    id: "shares",
-    icon: Share2,
-    titleId: "conversationShare.manage.nav",
     groupId: "dataAndStats",
   },
   // 暂时隐藏设置页里的 Migration 入口，只保留页面实现，后续可以直接恢复这一项。

@@ -197,6 +197,10 @@ export const appUsageSummarySchema = z.object({
   modelErrorRate: z.number(),
   avgTimeToFirstTokenMs: z.number().nullable(),
   avgTurnDurationMs: z.number().nullable(),
+  avgTokensPerSecond: z.number().nullable().optional(),
+  totalModelDurationMs: z.number().optional(),
+  totalDecodeDurationMs: z.number().optional(),
+  subagentRequestCount: z.number().optional(),
   activeDays: z.number(),
   currentStreakDays: z.number(),
   longestSessionMs: z.number(),
@@ -237,11 +241,39 @@ export const appUsageDailyModelUsageSchema = z.object({
 
 export const appUsageModelUsageSchema = z.object({
   modelId: z.string().nullable(),
+  providerId: z.string().nullable().optional(),
   totalTokens: z.number(),
   inputTokens: z.number(),
   outputTokens: z.number(),
+  reasoningTokens: z.number().optional(),
+  cacheReadTokens: z.number().optional(),
+  cacheCreationTokens: z.number().optional(),
+  cacheHitRate: z.number().optional(),
+  avgTimeToFirstTokenMs: z.number().nullable().optional(),
+  avgTokensPerSecond: z.number().nullable().optional(),
   requestCount: z.number(),
   share: z.number(),
+});
+
+export const appUsageDailyTelemetrySchema = z.object({
+  date: z.string(),
+  totalTokens: z.number(),
+  inputTokens: z.number(),
+  outputTokens: z.number(),
+  cacheReadTokens: z.number(),
+  cacheCreationTokens: z.number(),
+  reasoningTokens: z.number(),
+  cacheHitRate: z.number(),
+  avgTokensPerSecond: z.number().nullable(),
+  avgTimeToFirstTokenMs: z.number().nullable(),
+  turnCount: z.number(),
+  toolCallCount: z.number(),
+});
+
+export const appUsageHourlyBucketSchema = z.object({
+  hour: z.number().int().min(0).max(23),
+  totalTokens: z.number(),
+  requestCount: z.number(),
 });
 
 export const appUsageToolUsageSchema = z.object({
@@ -260,6 +292,8 @@ export const appUsageSnapshotSchema = z.object({
   summary: appUsageSummarySchema,
   heatmap: appUsageHeatmapSchema,
   dailyModelUsage: z.array(appUsageDailyModelUsageSchema),
+  dailyTelemetry: z.array(appUsageDailyTelemetrySchema).optional(),
+  hourlyActivity: z.array(appUsageHourlyBucketSchema).optional(),
   models: z.array(appUsageModelUsageSchema),
   tools: z.array(appUsageToolUsageSchema),
 });

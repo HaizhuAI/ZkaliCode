@@ -98,14 +98,34 @@ export function buildAppUsageSnapshot(
   const toolErrorRate =
     toolTotals.toolCallCount > 0 ? toolTotals.toolErrorCount / toolTotals.toolCallCount : 0;
 
-  // 按日 token 映射，用于 activeDays / streak / heatmap
+  // 按日 token 与遥测映射，用于 activeDays / streak / heatmap / dailyTelemetry
   const dayTokenMap = new Map<
     number,
-    { totalTokens: number; turnCount: number; toolCallCount: number }
+    {
+      totalTokens: number;
+      inputTokens: number;
+      outputTokens: number;
+      cacheReadTokens: number;
+      cacheCreationTokens: number;
+      reasoningTokens: number;
+      decodeDurationMs: number;
+      decodeOutputTokens: number;
+      avgTimeToFirstTokenMs: number | null;
+      turnCount: number;
+      toolCallCount: number;
+    }
   >();
   for (const d of result.days) {
     dayTokenMap.set(d.dayIndex, {
       totalTokens: d.totalTokens,
+      inputTokens: d.inputTokens ?? 0,
+      outputTokens: d.outputTokens ?? 0,
+      cacheReadTokens: d.cacheReadTokens ?? 0,
+      cacheCreationTokens: d.cacheCreationTokens ?? 0,
+      reasoningTokens: d.reasoningTokens ?? 0,
+      decodeDurationMs: d.decodeDurationMs ?? 0,
+      decodeOutputTokens: d.decodeOutputTokens ?? 0,
+      avgTimeToFirstTokenMs: d.avgTimeToFirstTokenMs ?? null,
       turnCount: d.turnCount,
       toolCallCount: d.toolCallCount,
     });
@@ -173,26 +193,76 @@ export function buildAppUsageSnapshot(
     dailyMap.set(dm.dayIndex, inner);
   }
   const dailyModelUsage: AppUsageSnapshot["dailyModelUsage"] = [];
+  const dailyTelemetry: NonNullable<AppUsageSnapshot["dailyTelemetry"]> = [];
   for (let di = startDayIndex; di <= endDayIndex; di++) {
     const inner = dailyMap.get(di);
+    const date = dayIndexToDate(di);
     dailyModelUsage.push({
-      date: dayIndexToDate(di),
+      date,
       models: inner
         ? [...inner.entries()].map(([modelId, totalTokens]) => ({ modelId, totalTokens }))
         : [],
     });
+    const day = dayTokenMap.get(di);
+    const dIn = day?.inputTokens ?? 0;
+    const dCacheRead = day?.cacheReadTokens ?? 0;
+    const dCacheWrite = day?.cacheCreationTokens ?? 0;
+    const dDenom = dIn > 0 ? dIn : dCacheRead + dCacheWrite;
+    const dDecodeMs = day?.decodeDurationMs ?? 0;
+    const dDecodeOut = day?.decodeOutputTokens ?? 0;
+    dailyTelemetry.push({
+      date,
+      totalTokens: day?.totalTokens ?? 0,
+      inputTokens: dIn,
+      outputTokens: day?.outputTokens ?? 0,
+      cacheReadTokens: dCacheRead,
+      cacheCreationTokens: dCacheWrite,
+      reasoningTokens: day?.reasoningTokens ?? 0,
+      cacheHitRate: dDenom > 0 ? dCacheRead / dDenom : 0,
+      avgTokensPerSecond: dDecodeMs > 0 && dDecodeOut > 0 ? dDecodeOut / (dDecodeMs / 1000) : null,
+      avgTimeToFirstTokenMs: day?.avgTimeToFirstTokenMs ?? null,
+      turnCount: day?.turnCount ?? 0,
+      toolCallCount: day?.toolCallCount ?? 0,
+    });
   }
+
+  const hourBucketMap = new Map<number, { totalTokens: number; requestCount: number }>();
+  for (const h of result.hours ?? []) {
+    hourBucketMap.set(h.hour, { totalTokens: h.totalTokens, requestCount: h.requestCount });
+  }
+  const hourlyActivity: NonNullable<AppUsageSnapshot["hourlyActivity"]> = Array.from(
+    { length: 24 },
+    (_, hour) => ({
+      hour,
+      totalTokens: hourBucketMap.get(hour)?.totalTokens ?? 0,
+      requestCount: hourBucketMap.get(hour)?.requestCount ?? 0,
+    }),
+  );
 
   // 模型排行 + favorite
   const totalModelTokens = result.models.reduce((s, m) => s + m.totalTokens, 0);
-  const models = result.models.map((m) => ({
-    modelId: m.modelId,
-    totalTokens: m.totalTokens,
-    inputTokens: m.inputTokens,
-    outputTokens: m.outputTokens,
-    requestCount: m.requestCount,
-    share: totalModelTokens > 0 ? m.totalTokens / totalModelTokens : 0,
-  }));
+  const models = result.models.map((m) => {
+    const mCacheRead = m.cacheReadTokens ?? 0;
+    const mCacheWrite = m.cacheCreationTokens ?? 0;
+    const mDenom = m.inputTokens > 0 ? m.inputTokens : mCacheRead + mCacheWrite;
+    const mDecodeMs = m.decodeDurationMs ?? 0;
+    const mDecodeOut = m.decodeOutputTokens ?? 0;
+    return {
+      modelId: m.modelId,
+      providerId: m.providerId ?? null,
+      totalTokens: m.totalTokens,
+      inputTokens: m.inputTokens,
+      outputTokens: m.outputTokens,
+      reasoningTokens: m.reasoningTokens ?? 0,
+      cacheReadTokens: mCacheRead,
+      cacheCreationTokens: mCacheWrite,
+      cacheHitRate: mDenom > 0 ? mCacheRead / mDenom : 0,
+      avgTimeToFirstTokenMs: m.avgTimeToFirstTokenMs ?? null,
+      avgTokensPerSecond: mDecodeMs > 0 && mDecodeOut > 0 ? mDecodeOut / (mDecodeMs / 1000) : null,
+      requestCount: m.requestCount,
+      share: totalModelTokens > 0 ? m.totalTokens / totalModelTokens : 0,
+    };
+  });
   const favoriteModel =
     models.length > 0
       ? { modelId: models[0].modelId, totalTokens: models[0].totalTokens, share: models[0].share }
@@ -205,6 +275,13 @@ export function buildAppUsageSnapshot(
     errorRate: t.callCount > 0 ? t.errorCount / t.callCount : 0,
     avgDurationMs: t.avgDurationMs,
   }));
+
+  const totalDecodeMs = totals.totalDecodeDurationMs ?? 0;
+  const decodeOutputTokens = totals.decodeOutputTokens ?? 0;
+  const avgTokensPerSecond =
+    totalDecodeMs > 0 && decodeOutputTokens > 0
+      ? decodeOutputTokens / (totalDecodeMs / 1000)
+      : null;
 
   return {
     range: opts.range,
@@ -226,6 +303,10 @@ export function buildAppUsageSnapshot(
       modelErrorRate,
       avgTimeToFirstTokenMs: totals.avgTimeToFirstTokenMs,
       avgTurnDurationMs: turnTotals.avgTurnDurationMs,
+      avgTokensPerSecond,
+      totalModelDurationMs: totals.totalModelDurationMs ?? 0,
+      totalDecodeDurationMs: totalDecodeMs,
+      subagentRequestCount: totals.subagentRequestCount ?? 0,
       activeDays,
       currentStreakDays,
       longestSessionMs: turnTotals.longestSessionMs,
@@ -235,6 +316,8 @@ export function buildAppUsageSnapshot(
     },
     heatmap,
     dailyModelUsage,
+    dailyTelemetry,
+    hourlyActivity,
     models,
     tools,
   };

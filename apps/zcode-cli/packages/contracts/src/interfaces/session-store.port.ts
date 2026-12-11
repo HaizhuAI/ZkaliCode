@@ -1106,6 +1106,10 @@ export interface AppUsageTotalsRow {
   modelRequestCount: number;
   modelErrorCount: number;
   avgTimeToFirstTokenMs: number | null;
+  totalModelDurationMs?: number;
+  totalDecodeDurationMs?: number;
+  decodeOutputTokens?: number;
+  subagentRequestCount?: number;
 }
 
 export interface AppUsageTurnTotalsRow {
@@ -1122,9 +1126,16 @@ export interface AppUsageToolTotalsRow {
 
 export interface AppUsageModelRow {
   modelId: string | null;
+  providerId?: string | null;
   totalTokens: number;
   inputTokens: number;
   outputTokens: number;
+  reasoningTokens?: number;
+  cacheReadTokens?: number;
+  cacheCreationTokens?: number;
+  avgTimeToFirstTokenMs?: number | null;
+  decodeDurationMs?: number;
+  decodeOutputTokens?: number;
   requestCount: number;
 }
 
@@ -1138,8 +1149,22 @@ export interface AppUsageToolRow {
 export interface AppUsageDayRow {
   dayIndex: number;
   totalTokens: number;
+  inputTokens?: number;
+  outputTokens?: number;
+  cacheReadTokens?: number;
+  cacheCreationTokens?: number;
+  reasoningTokens?: number;
+  decodeDurationMs?: number;
+  decodeOutputTokens?: number;
+  avgTimeToFirstTokenMs?: number | null;
   turnCount: number;
   toolCallCount: number;
+}
+
+export interface AppUsageHourRow {
+  hour: number;
+  totalTokens: number;
+  requestCount: number;
 }
 
 export interface AppUsageDayModelRow {
@@ -1156,6 +1181,7 @@ export interface AppUsageQueryResult {
   tools: AppUsageToolRow[];
   days: AppUsageDayRow[];
   dayModels: AppUsageDayModelRow[];
+  hours?: AppUsageHourRow[];
 }
 
 export interface TaskUsageQueryInput {

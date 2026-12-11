@@ -171,7 +171,7 @@ export function Root(props: RootProps) {
           <PlatformProvider platform={props.platform}>
             <StoreProvider
               broadcastService={props.services.broadcastService}
-              initialIsRestoringOAuthSession
+              initialIsRestoringOAuthSession={false}
             >
               <TabStoreProvider>
                 <ProjectDirectoryProvider isDesktop={props.isDesktop}>
@@ -1549,7 +1549,8 @@ function RootInner({
     );
   }
 
-  if (welcomeScreenOpenReason) {
+  // ZkaliCode 自主发行版彻底移除云端账号 WelcomeScreen 登录阻断页，始终直进本地作战工作区。
+  if (welcomeScreenOpenReason && false) {
     return (
       <RootShell>
         {rootModelSelectionErrorNode}
