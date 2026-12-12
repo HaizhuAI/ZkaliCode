@@ -23,10 +23,13 @@ import {
   BarChart3,
   Globe,
   Maximize,
+  Monitor,
+  Moon,
   Palette,
   PencilRuler,
   Settings,
   ShieldCheck,
+  Sun,
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
@@ -38,7 +41,7 @@ import { normalizeInterfaceMode } from "@/lib/interfaceMode.js";
 import type { Theme } from "@/useTheme.js";
 import { WorkspaceWebRemoteControlTrigger } from "@/WorkspaceWebRemoteControlTrigger.js";
 import type { WorkspaceSidebarFooterUsageSummaryContent } from "@/WorkspaceSidebarFooterUsageSummary.js";
-import zkalicodeEmblemUrl from "@/assets/zkalicode/emblem.jpg?url";
+import { ZkaliCodeLogo } from "@/zkali-brand/index.js";
 
 const DESKTOP_ZOOM_MIN_LEVEL = -3;
 const DESKTOP_ZOOM_MAX_LEVEL = 5;
@@ -129,10 +132,19 @@ export const WorkspaceSidebarFooter = memo(function WorkspaceSidebarFooterCompon
   const canResetDesktopZoom = desktopZoomLevel !== 0;
   const canZoomIn = desktopZoomLevel < DESKTOP_ZOOM_MAX_LEVEL;
   const canZoomOut = desktopZoomLevel > DESKTOP_ZOOM_MIN_LEVEL;
+  const nextThemeMode: Theme =
+    theme === "system" ? "zai-light" : theme === "zai-light" ? "zai-dark" : "system";
+  const themeCycleTooltip =
+    theme === "system"
+      ? "主题：跟随系统（点击切至浅色）"
+      : theme === "zai-light"
+        ? "主题：浅色模式（点击切至深色）"
+        : "主题：深色模式（点击切至跟随系统）";
+  const ThemeIcon = theme === "system" ? Monitor : theme === "zai-light" ? Sun : Moon;
 
   return (
     <footer className={cn("flex shrink-0 flex-col gap-2 px-3 pt-2 pb-3", className)}>
-      <div className="flex min-w-0 items-center gap-1.5">
+      <div className="flex min-w-0 items-center gap-1">
         <DropdownMenu open={profileMenuOpen} onOpenChange={setProfileMenuOpen}>
           <DropdownMenuTrigger asChild>
             <Button
@@ -143,16 +155,11 @@ export const WorkspaceSidebarFooter = memo(function WorkspaceSidebarFooterCompon
               data-testid={TID_LOGIN_TRIGGER}
               aria-label="ZkaliCode Local"
             >
-              <span className="relative flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border/70 bg-[#141518]">
-                <img
-                  src={zkalicodeEmblemUrl}
-                  alt="ZkaliCode"
-                  draggable={false}
-                  className="size-full scale-110 object-cover"
-                />
+              <span className="relative flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-foreground">
+                <ZkaliCodeLogo size={18} />
                 <span
                   aria-hidden="true"
-                  className="absolute right-0.5 bottom-0.5 size-2 rounded-full bg-[#10A37F] ring-2 ring-[#141518]"
+                  className="absolute right-0.5 bottom-0.5 size-2 rounded-full bg-zk-emerald ring-2 ring-surface"
                 />
               </span>
               <div className="min-w-0 flex-1 overflow-hidden text-left leading-tight">
@@ -169,7 +176,7 @@ export const WorkspaceSidebarFooter = memo(function WorkspaceSidebarFooterCompon
             forceMount
           >
             <div className="flex items-center gap-2.5 px-2.5 py-2">
-              <ShieldCheck className="size-4 shrink-0 text-[#10A37F]" />
+              <ShieldCheck className="size-4 shrink-0 text-zk-emerald" />
               <div className="min-w-0 flex-1">
                 <div className="truncate text-ui-base font-medium text-foreground">
                   ZkaliCode Autonomous
@@ -182,7 +189,7 @@ export const WorkspaceSidebarFooter = memo(function WorkspaceSidebarFooterCompon
             <DropdownMenuSeparator />
             {usageButtonClick ? (
               <DropdownMenuItem onSelect={() => usageButtonClick()}>
-                <BarChart3 className="size-4 text-[#38BDF8]" />
+                <BarChart3 className="size-4 text-zk-cyan" />
                 Token 数据大屏
               </DropdownMenuItem>
             ) : null}
@@ -286,7 +293,19 @@ export const WorkspaceSidebarFooter = memo(function WorkspaceSidebarFooterCompon
             ) : null}
           </DropdownMenuContent>
         </DropdownMenu>
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="flex shrink-0 items-center gap-0.5">
+          <ControlHintTooltip title={themeCycleTooltip}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-lg"
+              data-testid="zkalicode-theme-cycle-trigger"
+              aria-label={themeCycleTooltip}
+              onClick={() => onThemeChange(nextThemeMode)}
+            >
+              <ThemeIcon className="size-4 text-foreground-subtle" />
+            </Button>
+          </ControlHintTooltip>
           {usageButtonClick ? (
             <ControlHintTooltip title="Token 数据大屏">
               <Button
@@ -297,7 +316,7 @@ export const WorkspaceSidebarFooter = memo(function WorkspaceSidebarFooterCompon
                 aria-label="Token 数据大屏"
                 onClick={usageButtonClick}
               >
-                <BarChart3 className="size-4 text-[#38BDF8]" />
+                <BarChart3 className="size-4 text-zk-cyan" />
               </Button>
             </ControlHintTooltip>
           ) : null}

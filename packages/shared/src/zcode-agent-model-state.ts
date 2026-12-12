@@ -23,6 +23,11 @@ const ZCODE_AGENT_MODE_OPTIONS = [
     description: "Ask before each file changes.",
   },
   {
+    id: "edit",
+    name: "Edit automatically",
+    description: "Auto-approve workspace file edits; ask before running shell commands.",
+  },
+  {
     id: "guarded",
     name: "Autonomous mode",
     description: "Ask when there’s risk",

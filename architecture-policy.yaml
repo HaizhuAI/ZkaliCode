@@ -2050,10 +2050,38 @@ modules:
     requires:
       - shared
       - ui
+      - zkali-brand
       - zkali-dsh-telemetry
     publicEntrypoints:
       - packages/ui/src/settings/usage-stats/prism/index.ts
       - packages/ui/src/settings/usage-stats/prism/contract.ts
+    layers:
+      ui: .
+    owner: conversation
+  # zkali-brand：由 architecture:adopt 登记
+  - id: zkali-brand
+    roots:
+      - packages/ui/src/zkali-brand
+    managed: true
+    requires:
+      - ui
+    publicEntrypoints:
+      - packages/ui/src/zkali-brand/index.ts
+      - packages/ui/src/zkali-brand/contract.ts
+    layers:
+      ui: .
+    owner: conversation
+  # permissions-sandbox：由 architecture:adopt 登记
+  - id: permissions-sandbox
+    roots:
+      - packages/ui/src/settings/permissions-sandbox
+    managed: true
+    requires:
+      - shared
+      - ui
+    publicEntrypoints:
+      - packages/ui/src/settings/permissions-sandbox/index.ts
+      - packages/ui/src/settings/permissions-sandbox/contract.ts
     layers:
       ui: .
     owner: conversation

@@ -3941,6 +3941,7 @@ const enUS: Record<string, string> = {
   "settings.uiFontSizeDescription":
     "Adjust interface text without changing icons or layout dimensions.",
   "settings.agentBehavior.title": "Behavior and tools",
+  "settings.permissions.title": "Permissions & Sandbox",
   "settings.systemTitle": "General",
   "settings.systemDescription": "These preferences affect the current window experience.",
   "settings.locale": "Language",

@@ -23,8 +23,9 @@ export const WALLPAPER_SETTINGS_STORAGE_KEY = "zkali-wallpaper-settings";
 export const WALLPAPER_ENABLED_CLASS = "zkali-wallpaper";
 
 export const DEFAULT_WALLPAPER_SETTINGS: WallpaperSettings = {
-  enabled: true,
-  id: "hex-mesh",
+  // 默认关闭壁纸覆盖，保证 ChatGPT 浅色/深色/跟随系统主题原生高对比画布开箱即用；用户可在外观设置中随时开启。
+  enabled: false,
+  id: "prism-dark",
   customDataUrl: null,
   blurPx: 0,
   scrimPercent: 55,

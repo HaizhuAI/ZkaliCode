@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { cn } from "@/components/lib/utils.js";
-import zkalicodeEmblemUrl from "@/assets/zkalicode/emblem.jpg?url";
+import { ZkaliCodeLogo } from "@/zkali-brand/index.js";
 
 interface RootStartupLoadingProps {
   label: string;
@@ -37,20 +37,15 @@ export function ZCodeStartupLogoBadge({
     <div
       data-desktop-logo-badge={size === "titlebar" ? "true" : undefined}
       className={cn(
-        "relative flex items-center justify-center overflow-hidden bg-[#141518] text-[#ffffff] before:pointer-events-none before:absolute before:inset-0 before:rounded-[inherit] before:border before:border-[rgba(255,255,255,0.12)] before:content-['']",
+        "relative flex items-center justify-center overflow-hidden border border-border bg-surface text-foreground",
         size === "titlebar"
-          ? "size-5 rounded-md shadow-sm/20 before:border-white/20"
-          : "size-20 rounded-3xl shadow-[0_18px_48px_-14px_rgba(16,163,127,0.45)]",
+          ? "size-5.5 rounded-md shadow-xs"
+          : "size-20 rounded-3xl shadow-md",
       )}
     >
-      <img
-        src={zkalicodeEmblemUrl}
-        alt="ZkaliCode"
-        draggable={false}
-        className={cn(
-          "size-full scale-110 object-cover",
-          animated && size === "default" ? "animate-pulse" : undefined,
-        )}
+      <ZkaliCodeLogo
+        size={size === "titlebar" ? 14 : 44}
+        className={animated && size === "default" ? "animate-pulse" : undefined}
       />
     </div>
   );

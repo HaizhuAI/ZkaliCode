@@ -51,7 +51,7 @@ export const ProjectSidebarNavigation = memo(function ProjectSidebarNavigation({
           data-testid="sidebar-open-telemetry-dashboard"
           onClick={onOpenTelemetryDashboard}
         >
-          <BarChart3 className="size-4 text-[#38BDF8]" />
+          <BarChart3 className="size-4 text-zk-cyan" />
           Token 数据大屏
         </Button>
       ) : null}
@@ -63,7 +63,7 @@ export const ProjectSidebarNavigation = memo(function ProjectSidebarNavigation({
           data-testid="sidebar-open-allin-gateway"
           onClick={onOpenAllinGateway}
         >
-          <Network className="size-4 text-[#10A37F]" />
+          <Network className="size-4 text-zk-emerald" />
           模型与聚合网关
         </Button>
       ) : null}

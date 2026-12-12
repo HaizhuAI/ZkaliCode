@@ -123,7 +123,7 @@ export const DailyVelocityCacheChart = memo(function DailyVelocityCacheChart({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2 text-ui-base font-semibold text-foreground">
-            <TrendingUp className="size-4 text-[#10A37F]" />
+            <TrendingUp className="size-4 text-zk-emerald" />
             <span>每日 Token 吞吐与缓存命中率趋势</span>
           </h2>
           <p className="mt-0.5 text-ui-xs text-foreground-subtle">
@@ -141,7 +141,7 @@ export const DailyVelocityCacheChart = memo(function DailyVelocityCacheChart({
                 {formatCompactTokens(activePoint.totalTokens)}
               </strong>
             </span>
-            <span className="inline-flex items-center gap-1 font-mono text-[#10A37F]">
+            <span className="inline-flex items-center gap-1 font-mono text-zk-emerald">
               <Flame className="size-3" />
               {formatCacheHitPercent(
                 activePoint.cacheRead,
@@ -151,7 +151,7 @@ export const DailyVelocityCacheChart = memo(function DailyVelocityCacheChart({
               %
             </span>
             {activePoint.avgTps ? (
-              <span className="inline-flex items-center gap-1 font-mono text-[#38BDF8]">
+              <span className="inline-flex items-center gap-1 font-mono text-zk-cyan">
                 <Zap className="size-3" />
                 {formatTps(activePoint.avgTps)} tok/s
               </span>
@@ -168,15 +168,15 @@ export const DailyVelocityCacheChart = memo(function DailyVelocityCacheChart({
       {/* 图例 */}
       <div className="mt-3 flex flex-wrap items-center gap-4 text-ui-2xs text-foreground-subtle">
         <span className="inline-flex items-center gap-1.5">
-          <span className="size-2 rounded-xs bg-[#10A37F]" />
+          <span className="size-2 rounded-xs bg-zk-emerald" />
           缓存命中 (Cache Read)
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="size-2 rounded-xs bg-[#38BDF8]" />
+          <span className="size-2 rounded-xs bg-zk-cyan" />
           未缓存输入 (Input)
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="size-2 rounded-xs bg-[#818CF8]" />
+          <span className="size-2 rounded-xs bg-zk-indigo" />
           输出与推理 (Output)
         </span>
         <span className="inline-flex items-center gap-1.5">
@@ -232,7 +232,7 @@ export const DailyVelocityCacheChart = memo(function DailyVelocityCacheChart({
                     x={viewWidth - padRight + 8}
                     y={y + 3.5}
                     textAnchor="start"
-                    className="fill-[#10A37F] font-mono text-[10px] opacity-80"
+                    className="fill-zk-emerald font-mono text-[10px] opacity-80"
                   >
                     {Math.round(ratio * 100)}%
                   </text>

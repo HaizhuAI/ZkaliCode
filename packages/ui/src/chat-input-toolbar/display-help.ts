@@ -22,9 +22,11 @@ export const ZCODE_MODE_OPTION_DESCRIPTION_IDS: Record<ZCodeProvider, Record<str
   },
 };
 
-/** 审批框与输入框共用权限颜色，浅色/深色主题由语义 token 决定。 */
+/** 审批框与输入框共用权限颜色，浅色/深色主题由语义 CSS token 决定。 */
 export function modeTriggerColor(mode: string) {
-  if (mode === "guarded") return "text-icon-blue hover:text-icon-blue aria-expanded:text-icon-blue";
-  if (mode === "yolo") return "text-warning hover:text-warning";
+  if (mode === "edit") return "text-zk-cyan hover:text-zk-cyan";
+  if (mode === "guarded")
+    return "text-zk-amber hover:text-zk-amber aria-expanded:text-zk-amber";
+  if (mode === "yolo") return "text-zk-rose hover:text-zk-rose";
   return undefined;
 }

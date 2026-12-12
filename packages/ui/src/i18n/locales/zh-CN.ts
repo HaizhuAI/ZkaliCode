@@ -3675,6 +3675,7 @@ const zhCN: Record<string, string> = {
   "settings.uiFontSize": "界面字号",
   "settings.uiFontSizeDescription": "调整应用界面的文字大小，图标和布局尺寸不受影响。",
   "settings.agentBehavior.title": "行为与工具",
+  "settings.permissions.title": "权限与沙箱",
   "settings.systemTitle": "常规",
   "settings.systemDescription": "这些设置会影响当前窗口的显示与交互。",
   "settings.locale": "界面语言",

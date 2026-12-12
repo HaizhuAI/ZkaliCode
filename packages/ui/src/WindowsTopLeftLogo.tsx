@@ -1,5 +1,5 @@
 import { cn } from "@/components/lib/utils.js";
-import zkalicodeEmblemUrl from "@/assets/zkalicode/emblem.jpg?url";
+import { ZkaliCodeLogo } from "@/zkali-brand/index.js";
 
 export function WindowsTopLeftLogo({
   className,
@@ -20,16 +20,11 @@ export function WindowsTopLeftLogo({
         aria-label="ZkaliCode"
         data-testid="settings-logo"
         className={cn(
-          "pointer-events-none flex size-5 items-center justify-center overflow-hidden rounded-md border border-border/60 bg-[#141518] select-none",
+          "pointer-events-none flex size-5.5 items-center justify-center rounded-md border border-border/80 bg-surface text-foreground select-none",
           imageClassName,
         )}
       >
-        <img
-          src={zkalicodeEmblemUrl}
-          alt="ZkaliCode"
-          draggable={false}
-          className="size-full scale-110 object-cover"
-        />
+        <ZkaliCodeLogo size={14} />
       </span>
       <span className="pointer-events-none text-ui-base font-semibold tracking-tight text-foreground select-none">
         ZkaliCode

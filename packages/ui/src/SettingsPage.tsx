@@ -97,6 +97,7 @@ import { HooksSection } from "@/settings/HooksSection.js";
 import { WorkspaceFileSearchSection } from "@/settings/WorkspaceFileSearchSection.js";
 import { MemorySettingsPage } from "@/settings/MemorySettingsSection.js";
 import { PersonalizationSection } from "@/settings/PersonalizationSection.js";
+import { PermissionsSandboxSection } from "@/settings/permissions-sandbox/index.js";
 import { OpenCodeZenPoolSection } from "@/settings/opencodezen-pool/OpenCodeZenPoolSection.js";
 import { AllinGwSection } from "@/settings/allin-gw/AllinGwSection.js";
 import { BrowserSettingsSection } from "@/settings/BrowserSettingsSection.js";
@@ -1918,6 +1919,13 @@ export function SettingsPage({
                                   completed: { resultSource: "local_commit" },
                                   failureStage: "dialog_open",
                                 })
+                              }
+                            />
+                          ) : activeSection === "permissions" ? (
+                            <PermissionsSandboxSection
+                              zcodeInteractionBehavior={zcodeInteractionBehavior}
+                              onZCodeInteractionBehaviorChange={
+                                handleZCodeInteractionBehaviorChange
                               }
                             />
                           ) : activeSection === "agentBehavior" ? (

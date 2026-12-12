@@ -11,9 +11,9 @@ import {
 
 function cacheBadgeTone(rate: number | undefined): string {
   if (rate === undefined) return "text-foreground-subtlest";
-  if (rate >= 0.8) return "text-[#10A37F]";
-  if (rate >= 0.5) return "text-[#38BDF8]";
-  return "text-[#F59E0B]";
+  if (rate >= 0.8) return "text-zk-emerald";
+  if (rate >= 0.5) return "text-zk-cyan";
+  return "text-zk-amber";
 }
 
 /**
@@ -30,7 +30,7 @@ export const ModelThroughputMatrix = memo(function ModelThroughputMatrix({
       <div className="flex items-center justify-between gap-2">
         <div>
           <h2 className="flex items-center gap-2 text-ui-base font-semibold text-foreground">
-            <Layers className="size-4 text-[#818CF8]" />
+            <Layers className="size-4 text-zk-indigo" />
             <span>模型与路由吞吐矩阵</span>
           </h2>
           <p className="mt-0.5 text-ui-xs text-foreground-subtle">
@@ -89,7 +89,7 @@ export const ModelThroughputMatrix = memo(function ModelThroughputMatrix({
                       <div className="flex items-center gap-2">
                         <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-hover">
                           <div
-                            className="h-full rounded-full bg-gradient-to-r from-[#10A37F] to-[#38BDF8]"
+                            className="h-full rounded-full bg-gradient-to-r from-zk-emerald to-zk-cyan"
                             style={{ width: `${Math.max(3, pct)}%` }}
                           />
                         </div>
@@ -98,7 +98,7 @@ export const ModelThroughputMatrix = memo(function ModelThroughputMatrix({
                         </span>
                       </div>
                     </td>
-                    <td className="px-2 py-2.5 text-right font-mono text-[#38BDF8]">
+                    <td className="px-2 py-2.5 text-right font-mono text-zk-cyan">
                       {tps ? `${tps} tok/s` : "—"}
                     </td>
                     <td className="px-2 py-2.5 text-right font-mono text-foreground-subtle">

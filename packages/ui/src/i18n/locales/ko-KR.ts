@@ -3474,6 +3474,7 @@ const koKR: Record<string, string> = {
   "settings.uiFontSizeDescription":
     "아이콘이나 레이아웃 크기를 바꾸지 않고 인터페이스 텍스트를 조정합니다.",
   "settings.agentBehavior.title": "동작 및 도구",
+  "settings.permissions.title": "권한 및 샌드박스",
   "settings.systemTitle": "일반",
   "settings.systemDescription": "이 환경설정은 현재 창 환경에 영향을 줍니다.",
   "settings.locale": "언어",

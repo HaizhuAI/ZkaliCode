@@ -16,9 +16,9 @@ import {
 
 function cacheToneClass(rate: number | null | undefined): string {
   if (rate === null || rate === undefined) return "text-foreground-subtlest";
-  if (rate >= 0.8) return "text-[#10A37F]";
-  if (rate >= 0.5) return "text-[#38BDF8]";
-  return "text-[#F59E0B]";
+  if (rate >= 0.8) return "text-zk-emerald";
+  if (rate >= 0.5) return "text-zk-cyan";
+  return "text-zk-amber";
 }
 
 /**
@@ -89,7 +89,7 @@ export const TurnTelemetryFooter = memo(function TurnTelemetryFooter({
 
       {tpsText ? (
         <span
-          className="inline-flex items-center gap-1 font-mono text-[#38BDF8]"
+          className="inline-flex items-center gap-1 font-mono text-zk-cyan"
           title="输出解码速度（Tokens per Second）"
         >
           <Zap className="size-3 shrink-0" />
@@ -140,7 +140,7 @@ export const TurnTelemetryFooter = memo(function TurnTelemetryFooter({
         >
           <div className="flex items-center justify-between gap-2 pb-2.5 text-ui-sm font-medium text-foreground">
             <span className="inline-flex items-center gap-1.5">
-              <Database className="size-3.5 text-[#38BDF8]" />
+              <Database className="size-3.5 text-zk-cyan" />
               <span>本轮用量与性能</span>
             </span>
             <span className="font-mono tabular-nums text-foreground">
@@ -154,7 +154,7 @@ export const TurnTelemetryFooter = memo(function TurnTelemetryFooter({
             <div className="mb-3 space-y-1.5">
               <div className="flex items-center justify-between text-ui-xs text-foreground-subtlest">
                 <span className="inline-flex items-center gap-1">
-                  <Gauge className="size-3 text-[#10A37F]" />
+                  <Gauge className="size-3 text-zk-emerald" />
                   <span>阶段耗时分布</span>
                 </span>
                 <span className="font-mono tabular-nums text-foreground-subtle">
@@ -171,14 +171,14 @@ export const TurnTelemetryFooter = memo(function TurnTelemetryFooter({
                 ) : null}
                 {latencySegments.decodePct > 0 ? (
                   <div
-                    className="h-full bg-[#10A37F]"
+                    className="h-full bg-zk-emerald"
                     style={{ width: `${latencySegments.decodePct}%` }}
                     title={`Decode ${formatDurationMs(metrics.decodeDurationMs)}`}
                   />
                 ) : null}
                 {latencySegments.toolPct > 0 ? (
                   <div
-                    className="h-full bg-[#F59E0B]"
+                    className="h-full bg-zk-amber"
                     style={{ width: `${latencySegments.toolPct}%` }}
                     title={`Tool ${formatDurationMs(metrics.toolDurationMs)}`}
                   />
@@ -196,12 +196,12 @@ export const TurnTelemetryFooter = memo(function TurnTelemetryFooter({
                   TTFT {ttftText ?? "—"}
                 </span>
                 <span className="inline-flex items-center gap-1">
-                  <span className="size-1.5 rounded-full bg-[#10A37F]" />
+                  <span className="size-1.5 rounded-full bg-zk-emerald" />
                   解码 {formatDurationMs(metrics.decodeDurationMs)}
                 </span>
                 {metrics.toolDurationMs && metrics.toolDurationMs > 0 ? (
                   <span className="inline-flex items-center gap-1">
-                    <span className="size-1.5 rounded-full bg-[#F59E0B]" />
+                    <span className="size-1.5 rounded-full bg-zk-amber" />
                     工具 {formatDurationMs(metrics.toolDurationMs)}
                   </span>
                 ) : null}
@@ -222,7 +222,7 @@ export const TurnTelemetryFooter = memo(function TurnTelemetryFooter({
             {tpsText ? (
               <>
                 <dt className="text-foreground-subtlest">输出速度 (TPS)</dt>
-                <dd className="text-right font-mono font-medium tabular-nums text-[#38BDF8]">
+                <dd className="text-right font-mono font-medium tabular-nums text-zk-cyan">
                   {tpsText} tok/s
                 </dd>
               </>
@@ -250,7 +250,7 @@ export const TurnTelemetryFooter = memo(function TurnTelemetryFooter({
             {cacheRead > 0 ? (
               <>
                 <dt className="text-foreground-subtlest">缓存读取</dt>
-                <dd className="text-right font-mono tabular-nums text-[#10A37F]">
+                <dd className="text-right font-mono tabular-nums text-zk-emerald">
                   {formatExactTokens(cacheRead)} tok
                 </dd>
               </>
@@ -259,7 +259,7 @@ export const TurnTelemetryFooter = memo(function TurnTelemetryFooter({
             {cacheWrite > 0 ? (
               <>
                 <dt className="text-foreground-subtlest">缓存写入</dt>
-                <dd className="text-right font-mono tabular-nums text-[#818CF8]">
+                <dd className="text-right font-mono tabular-nums text-zk-indigo">
                   {formatExactTokens(cacheWrite)} tok
                 </dd>
               </>

@@ -28,6 +28,7 @@ import { submissionModeSchema } from "@zcode/shared/zcode-protocol-v4";
 import { prepareWorkspaceWithZCodeSessionService } from "@/hooks/useWorkspacePrepare.js";
 import { useZCodeSessionService } from "@/hooks/useZCodeSessionService.js";
 import { useSettings } from "@/hooks/useSettingService.js";
+import { loadZkaliSandboxSettings } from "@/settings/permissions-sandbox/index.js";
 import { parseModelPickerValue } from "@/lib/zcodeSessionProjection.js";
 import {
   isSameModelSelection,
@@ -260,11 +261,22 @@ export function useDraftConfigControl(params: {
   });
   const loadedScope = useMemo<ComposerState>(() => {
     const saved = readV4ComposerDraft(workspacePath, workspaceIdentity, scopeId, rootScope);
+    const sandboxDefaults = sessionId === null ? loadZkaliSandboxSettings() : null;
     return {
       scopeKey,
       incarnation: Symbol(scopeKey),
       workspaceKey,
-      draft: saved ?? { text: "", updatedAt: 0, ...navigationInitialization?.config },
+      draft: saved ?? {
+        text: "",
+        updatedAt: 0,
+        ...(sandboxDefaults
+          ? {
+              mode: sandboxDefaults.defaultMode,
+              planEnabled: sandboxDefaults.defaultPlanEnabled,
+            }
+          : {}),
+        ...navigationInitialization?.config,
+      },
       initialization: isComposerEditScopeId(scopeId)
         ? "edit"
         : sessionId === null || (!saved && navigationInitialization)

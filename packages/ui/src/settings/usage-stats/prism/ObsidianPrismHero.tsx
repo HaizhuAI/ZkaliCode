@@ -12,10 +12,10 @@ import {
   Zap,
 } from "lucide-react";
 import { memo, useId } from "react";
-import emblemUrl from "@/assets/zkalicode/emblem.jpg?url";
 import prismDarkUrl from "@/assets/zkalicode/prism-dark.jpg?url";
 import prismLightUrl from "@/assets/zkalicode/prism-light.jpg?url";
 import { cn } from "@/components/lib/utils.js";
+import { ZkaliCodeLogo } from "@/zkali-brand/index.js";
 import {
   formatCacheHitFromRate,
   formatCacheHitPercent,
@@ -76,9 +76,9 @@ function ObsidianCacheVial({
               <stop offset="100%" stopColor={palette.bottom} stopOpacity="0.92" />
             </linearGradient>
             <linearGradient id={`zk-hero-rim-${uid}`} x1="14" y1="14" x2="104" y2="136" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.42" />
-              <stop offset="45%" stopColor={palette.top} stopOpacity="0.22" />
-              <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.1" />
+              <stop offset="0%" stopColor="currentColor" stopOpacity="0.34" />
+              <stop offset="45%" stopColor={palette.top} stopOpacity="0.3" />
+              <stop offset="100%" stopColor="currentColor" stopOpacity="0.16" />
             </linearGradient>
           </defs>
 
@@ -144,7 +144,7 @@ function ObsidianCacheVial({
       </div>
 
       <div className="mt-2.5 flex items-center gap-1 text-ui-xs text-foreground-subtle">
-        <Flame className="size-3.5 text-[#10A37F]" />
+        <Flame className="size-3.5 text-zk-emerald" />
         <span>
           已复用{" "}
           <strong className="font-mono font-semibold tabular-nums text-foreground">
@@ -236,11 +236,7 @@ export const ObsidianPrismHero = memo(function ObsidianPrismHero({
         {/* 顶栏：品牌标题 + 时间范围切换 + 导出 / 刷新 */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <img
-              src={emblemUrl}
-              alt="ZkaliCode"
-              className="size-9 rounded-xl border border-border/80 object-cover shadow-sm"
-            />
+            <ZkaliCodeLogo size={22} framed className="size-9 rounded-xl shadow-xs" />
             <div>
               <h1 className="text-ui-lg font-semibold tracking-tight text-foreground">
                 ZkaliCode Token 与网安作战数据大屏
@@ -314,7 +310,7 @@ export const ObsidianPrismHero = memo(function ObsidianPrismHero({
             <div className="flex flex-col justify-between rounded-2xl border border-border/80 bg-background/72 p-4 backdrop-blur-md">
               <div className="flex items-center justify-between text-ui-xs text-foreground-subtle">
                 <span className="inline-flex items-center gap-1.5">
-                  <Cpu className="size-3.5 text-[#10A37F]" />
+                  <Cpu className="size-3.5 text-zk-emerald" />
                   <span>总 Token 吞吐</span>
                 </span>
                 <span className="font-mono text-ui-2xs text-foreground-subtlest">
@@ -330,9 +326,9 @@ export const ObsidianPrismHero = memo(function ObsidianPrismHero({
               </div>
               <div className="mt-3 space-y-1.5">
                 <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-surface-hover">
-                  <div className="h-full bg-[#10A37F]" style={{ width: `${pctCache}%` }} />
-                  <div className="h-full bg-[#38BDF8]" style={{ width: `${pctInput}%` }} />
-                  <div className="h-full bg-[#818CF8]" style={{ width: `${pctOutput}%` }} />
+                  <div className="h-full bg-zk-emerald" style={{ width: `${pctCache}%` }} />
+                  <div className="h-full bg-zk-cyan" style={{ width: `${pctInput}%` }} />
+                  <div className="h-full bg-zk-indigo" style={{ width: `${pctOutput}%` }} />
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-1 text-ui-2xs tabular-nums text-foreground-subtlest">
                   <span>输入 {formatCompactTokens(inputTokens)}</span>
@@ -348,12 +344,12 @@ export const ObsidianPrismHero = memo(function ObsidianPrismHero({
             <div className="flex flex-col justify-between rounded-2xl border border-border/80 bg-background/72 p-4 backdrop-blur-md">
               <div className="flex items-center justify-between text-ui-xs text-foreground-subtle">
                 <span className="inline-flex items-center gap-1.5">
-                  <Zap className="size-3.5 text-[#38BDF8]" />
+                  <Zap className="size-3.5 text-zk-cyan" />
                   <span>平均输出速度</span>
                 </span>
                 <span className="font-mono text-ui-2xs text-foreground-subtlest">Decode TPS</span>
               </div>
-              <div className="mt-2 font-mono text-ui-xl font-semibold tracking-tight tabular-nums text-[#38BDF8]">
+              <div className="mt-2 font-mono text-ui-xl font-semibold tracking-tight tabular-nums text-zk-cyan">
                 {avgTps ?? "—"}
                 {avgTps ? (
                   <span className="ml-1 text-ui-xs font-normal text-foreground-subtle">tok/s</span>
@@ -379,7 +375,7 @@ export const ObsidianPrismHero = memo(function ObsidianPrismHero({
             <div className="flex flex-col justify-between rounded-2xl border border-border/80 bg-background/72 p-4 backdrop-blur-md">
               <div className="flex items-center justify-between text-ui-xs text-foreground-subtle">
                 <span className="inline-flex items-center gap-1.5">
-                  <Timer className="size-3.5 text-[#818CF8]" />
+                  <Timer className="size-3.5 text-zk-indigo" />
                   <span>平均首字延迟 (TTFT)</span>
                 </span>
                 <span className="font-mono text-ui-2xs text-foreground-subtlest">
@@ -392,13 +388,13 @@ export const ObsidianPrismHero = memo(function ObsidianPrismHero({
               <div className="mt-3 flex items-center justify-between text-ui-2xs tabular-nums text-foreground-subtlest">
                 <span>
                   模型成功率{" "}
-                  <strong className="font-mono font-medium text-[#10A37F]">
+                  <strong className="font-mono font-medium text-zk-emerald">
                     {((1 - (summary?.modelErrorRate ?? 0)) * 100).toFixed(1)}%
                   </strong>
                 </span>
                 <span>
                   工具成功率{" "}
-                  <strong className="font-mono font-medium text-[#10A37F]">
+                  <strong className="font-mono font-medium text-zk-emerald">
                     {((1 - (summary?.toolErrorRate ?? 0)) * 100).toFixed(1)}%
                   </strong>
                 </span>
@@ -409,10 +405,10 @@ export const ObsidianPrismHero = memo(function ObsidianPrismHero({
             <div className="flex flex-col justify-between rounded-2xl border border-border/80 bg-background/72 p-4 backdrop-blur-md">
               <div className="flex items-center justify-between text-ui-xs text-foreground-subtle">
                 <span className="inline-flex items-center gap-1.5">
-                  <Shield className="size-3.5 text-[#10A37F]" />
+                  <Shield className="size-3.5 text-zk-emerald" />
                   <span>网安自主作战频次</span>
                 </span>
-                <span className="inline-flex items-center gap-1 font-mono text-ui-2xs text-[#10A37F]">
+                <span className="inline-flex items-center gap-1 font-mono text-ui-2xs text-zk-emerald">
                   <Activity className="size-3" />
                   连续 {lifetime?.currentStreakDays ?? 0} 天
                 </span>

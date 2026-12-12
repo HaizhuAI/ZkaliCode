@@ -5,7 +5,7 @@
  * 手机远控复用同一组件，但继续保留 20px 紧凑标题；桌面草稿首页才按标题自身宽度适配。
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import zkalicodeEmblemUrl from "@/assets/zkalicode/emblem.jpg?url";
+import { ZkaliCodeLogo } from "@/zkali-brand/index.js";
 import { cn } from "@/components/lib/utils.js";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
 import { useIsOfficeMode } from "@/hooks/useInterfaceMode.js";
@@ -178,15 +178,10 @@ export function ConversationDraftEmptyState({
       <div
         className={cn(
           "relative flex size-14 items-center justify-center overflow-hidden rounded-2xl",
-          "border border-border/80 bg-[#141518] shadow-[0_12px_32px_-12px_rgba(16,163,127,0.38)]",
+          "border border-border bg-surface text-foreground shadow-sm",
         )}
       >
-        <img
-          src={zkalicodeEmblemUrl}
-          alt="ZkaliCode"
-          draggable={false}
-          className="size-full scale-110 object-cover"
-        />
+        <ZkaliCodeLogo size={32} />
       </div>
       <div className="flex flex-col items-center gap-1.5">
         <p

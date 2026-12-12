@@ -48,7 +48,7 @@ export const SessionStatsDialog = memo(function SessionStatsDialog({
         <DialogHeader className="flex flex-row flex-wrap items-center justify-between gap-3 pr-8 text-left">
           <div className="space-y-1">
             <DialogTitle className="flex items-center gap-2 text-ui-lg font-semibold text-foreground">
-              <Gauge className="size-4 text-[#38BDF8]" />
+              <Gauge className="size-4 text-zk-cyan" />
               <span>会话逐轮遥测分析（DSH Statistics）</span>
             </DialogTitle>
             <DialogDescription className="text-ui-sm text-foreground-subtle">
@@ -151,7 +151,7 @@ export const SessionStatsDialog = memo(function SessionStatsDialog({
                       <td className="px-3 py-2.5 text-right font-mono text-foreground-subtle">
                         {formatCompactTokens(row.outputTokens)}
                         {row.reasoningTokens > 0 ? (
-                          <span className="ml-1 text-ui-2xs text-[#818CF8]">
+                          <span className="ml-1 text-ui-2xs text-zk-indigo">
                             +{formatCompactTokens(row.reasoningTokens)}R
                           </span>
                         ) : null}
@@ -162,10 +162,10 @@ export const SessionStatsDialog = memo(function SessionStatsDialog({
                             className={cn(
                               "inline-flex items-center gap-1 font-medium",
                               isCacheMiss
-                                ? "text-[#F59E0B]"
+                                ? "text-zk-amber"
                                 : (row.cacheHitRate ?? 0) >= 0.8
-                                  ? "text-[#10A37F]"
-                                  : "text-[#38BDF8]",
+                                  ? "text-zk-emerald"
+                                  : "text-zk-cyan",
                             )}
                           >
                             {isCacheMiss ? <AlertTriangle className="size-3" /> : null}
@@ -178,7 +178,7 @@ export const SessionStatsDialog = memo(function SessionStatsDialog({
                       <td className="px-3 py-2.5 text-right font-mono text-foreground-subtle">
                         {row.ttftMs ? formatDurationMs(row.ttftMs) : "—"}
                       </td>
-                      <td className="px-3 py-2.5 text-right font-mono font-medium text-[#38BDF8]">
+                      <td className="px-3 py-2.5 text-right font-mono font-medium text-zk-cyan">
                         {tps ? `${tps} tok/s` : "—"}
                       </td>
                       <td className="min-w-[150px] px-3 py-2.5">
@@ -195,13 +195,13 @@ export const SessionStatsDialog = memo(function SessionStatsDialog({
                             ) : null}
                             {segs.decodePct > 0 ? (
                               <div
-                                className="h-full bg-[#10A37F]"
+                                className="h-full bg-zk-emerald"
                                 style={{ width: `${segs.decodePct}%` }}
                               />
                             ) : null}
                             {segs.toolPct > 0 ? (
                               <div
-                                className="h-full bg-[#F59E0B]"
+                                className="h-full bg-zk-amber"
                                 style={{ width: `${segs.toolPct}%` }}
                               />
                             ) : null}
@@ -225,7 +225,7 @@ export const SessionStatsDialog = memo(function SessionStatsDialog({
                 <tr>
                   <td className="px-3 py-2.5" colSpan={2}>
                     <span className="inline-flex items-center gap-1.5">
-                      <Database className="size-3.5 text-[#10A37F]" />
+                      <Database className="size-3.5 text-zk-emerald" />
                       全会话汇总（{telemetry.turnsCount} 轮）
                     </span>
                   </td>
@@ -235,13 +235,13 @@ export const SessionStatsDialog = memo(function SessionStatsDialog({
                   <td className="px-3 py-2.5 text-right font-mono">
                     {formatExactTokens(telemetry.outputTokens)}
                   </td>
-                  <td className="px-3 py-2.5 text-right font-mono text-[#10A37F]">
+                  <td className="px-3 py-2.5 text-right font-mono text-zk-emerald">
                     {formatCacheHitFromRate(telemetry.cacheHitRate, 1) ?? "0"}%
                   </td>
                   <td className="px-3 py-2.5 text-right font-mono">
                     {telemetry.avgTtftMs ? formatDurationMs(telemetry.avgTtftMs) : "—"}
                   </td>
-                  <td className="px-3 py-2.5 text-right font-mono text-[#38BDF8]">
+                  <td className="px-3 py-2.5 text-right font-mono text-zk-cyan">
                     {formatTps(telemetry.avgTokensPerSecond)
                       ? `${formatTps(telemetry.avgTokensPerSecond)} tok/s`
                       : "—"}
@@ -253,11 +253,11 @@ export const SessionStatsDialog = memo(function SessionStatsDialog({
                         TTFT
                       </span>
                       <span className="inline-flex items-center gap-1">
-                        <span className="size-1.5 rounded-full bg-[#10A37F]" />
+                        <span className="size-1.5 rounded-full bg-zk-emerald" />
                         Decode
                       </span>
                       <span className="inline-flex items-center gap-1">
-                        <span className="size-1.5 rounded-full bg-[#F59E0B]" />
+                        <span className="size-1.5 rounded-full bg-zk-amber" />
                         Tool
                       </span>
                     </span>
@@ -274,21 +274,21 @@ export const SessionStatsDialog = memo(function SessionStatsDialog({
         <div className="flex flex-wrap items-center justify-between gap-2 text-ui-xs text-foreground-subtlest">
           <div className="flex flex-wrap items-center gap-4">
             <span className="inline-flex items-center gap-1">
-              <Zap className="size-3.5 text-[#38BDF8]" />
+              <Zap className="size-3.5 text-zk-cyan" />
               缓存读取已节省{" "}
-              <strong className="font-mono text-[#10A37F]">
+              <strong className="font-mono text-zk-emerald">
                 {formatExactTokens(telemetry.cacheReadTokens)}
               </strong>{" "}
               输入 Token
             </span>
             <span className="inline-flex items-center gap-1">
-              <Clock className="size-3.5 text-[#F59E0B]" />
+              <Clock className="size-3.5 text-zk-amber" />
               模型 {formatDurationMs(telemetry.totalLlmMs)} · 工具{" "}
               {formatDurationMs(telemetry.totalToolMs)}
             </span>
             {telemetry.totalSubagents > 0 ? (
               <span className="inline-flex items-center gap-1">
-                <Layers className="size-3.5 text-[#818CF8]" />
+                <Layers className="size-3.5 text-zk-indigo" />
                 子智能体协作 {telemetry.totalSubagents} 次
               </span>
             ) : null}

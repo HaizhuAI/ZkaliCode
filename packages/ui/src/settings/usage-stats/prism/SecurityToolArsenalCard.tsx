@@ -35,14 +35,14 @@ export const SecurityToolArsenalCard = memo(function SecurityToolArsenalCard({
       <div className="flex items-center justify-between gap-2">
         <div>
           <h2 className="flex items-center gap-2 text-ui-base font-semibold text-foreground">
-            <ShieldCheck className="size-4 text-[#10A37F]" />
+            <ShieldCheck className="size-4 text-zk-emerald" />
             <span>网安 MCP 工具与执行遥测</span>
           </h2>
           <p className="mt-0.5 text-ui-xs text-foreground-subtle">
             高频工具调用频次、平均执行延迟与任务成功率分布
           </p>
         </div>
-        <span className="rounded-md border border-[#10A37F]/30 bg-[#10A37F]/10 px-2 py-0.5 font-mono text-ui-2xs text-[#10A37F]">
+        <span className="rounded-md border border-zk-emerald/30 bg-zk-emerald/10 px-2 py-0.5 font-mono text-ui-2xs text-zk-emerald">
           网安专精 {securityToolCount} 项
         </span>
       </div>
@@ -59,10 +59,10 @@ export const SecurityToolArsenalCard = memo(function SecurityToolArsenalCard({
             const successRate = Math.max(0, Math.min(100, (1 - tool.errorRate) * 100));
             const rateTone =
               successRate >= 95
-                ? "text-[#10A37F]"
+                ? "text-zk-emerald"
                 : successRate >= 80
-                  ? "text-[#F59E0B]"
-                  : "text-[#F43F5E]";
+                  ? "text-zk-amber"
+                  : "text-zk-rose";
 
             return (
               <div key={tool.toolName} className="space-y-1">
@@ -71,7 +71,7 @@ export const SecurityToolArsenalCard = memo(function SecurityToolArsenalCard({
                     <Terminal
                       className={cn(
                         "size-3.5 shrink-0",
-                        meta.isSecurity ? "text-[#10A37F]" : "text-foreground-subtlest",
+                        meta.isSecurity ? "text-zk-emerald" : "text-foreground-subtlest",
                       )}
                     />
                     <span className="truncate font-mono font-medium text-foreground">
@@ -81,7 +81,7 @@ export const SecurityToolArsenalCard = memo(function SecurityToolArsenalCard({
                       className={cn(
                         "shrink-0 rounded-md px-1.5 py-0.5 text-ui-2xs",
                         meta.isSecurity
-                          ? "bg-[#10A37F]/12 text-[#10A37F]"
+                          ? "bg-zk-emerald/12 text-zk-emerald"
                           : "bg-surface-hover text-foreground-subtlest",
                       )}
                     >
@@ -103,8 +103,8 @@ export const SecurityToolArsenalCard = memo(function SecurityToolArsenalCard({
                     className={cn(
                       "h-full rounded-full",
                       meta.isSecurity
-                        ? "bg-gradient-to-r from-[#10A37F] to-[#34D399]"
-                        : "bg-[#38BDF8]/70",
+                        ? "bg-gradient-to-r from-zk-emerald to-zk-cyan"
+                        : "bg-zk-cyan/70",
                     )}
                     style={{ width: `${widthPct}%` }}
                   />

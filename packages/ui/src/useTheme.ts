@@ -91,8 +91,8 @@ function isTheme(value: string | null): value is Theme {
 export function useTheme() {
   const [theme, setThemeState] = useState<Theme>(() => {
     const saved = localStorage.getItem(STORAGE_KEY);
-    // 默认主题统一收敛到 Zai dark，避免旧 hook 兜底值和 Zustand store 默认值分叉。
-    return isTheme(saved) ? normalizeThemePreference(saved) : "zai-dark";
+    // ZkaliCode 默认启用跟随系统自适应主题（浅色/深色自动切换），同时尊重用户已保存偏好。
+    return isTheme(saved) ? normalizeThemePreference(saved) : "system";
   });
 
   const setTheme = useCallback((t: Theme) => {

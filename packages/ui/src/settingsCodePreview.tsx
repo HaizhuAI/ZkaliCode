@@ -1,6 +1,6 @@
 import type { Theme } from "@/useTheme.js";
 import { useState } from "react";
-import { resolveTheme } from "@/useTheme.js";
+import { useZCodeStore } from "@/store/StoreProvider.js";
 import { Card, CardContent } from "@/components/ui/card.js";
 import { Input } from "@/components/ui/input.js";
 import { Switch } from "@/components/ui/switch.js";
@@ -101,7 +101,7 @@ export function AppearanceSectionContent({
   setUiFontSizePx: (fontSizePx: number) => void;
 }) {
   const { intl } = useZCodeIntl();
-  const activePreviewMode = resolveTheme(theme);
+  const activePreviewMode = useZCodeStore((state) => state.resolvedTheme);
   const onThemeChange = (value: string) => {
     setTheme(value as Theme);
   };

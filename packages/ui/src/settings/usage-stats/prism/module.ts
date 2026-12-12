@@ -4,7 +4,7 @@
  */
 export const obsidianPrismDashboardModule = {
   id: "obsidian-prism-dashboard",
-  requires: ["shared", "ui", "zkali-dsh-telemetry"],
+  requires: ["shared", "ui", "zkali-brand", "zkali-dsh-telemetry"],
   provides: ["obsidian-prism-dashboard"],
   publicEntrypoints: ["index.ts", "contract.ts"],
 } as const;

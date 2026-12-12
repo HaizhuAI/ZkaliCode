@@ -25,10 +25,10 @@ function ShallowWaterContextVial({ percent }: { percent: number }) {
   const fillY = 17 - (clamped / 100) * 13;
   const tone =
     clamped >= 88
-      ? { stroke: "#F43F5E", fill: "#F43F5E" }
+      ? { stroke: "var(--zk-prism-rose)", fill: "var(--zk-prism-rose)" }
       : clamped >= 70
-        ? { stroke: "#F59E0B", fill: "#F59E0B" }
-        : { stroke: "#38BDF8", fill: "#10A37F" };
+        ? { stroke: "var(--zk-prism-amber)", fill: "var(--zk-prism-amber)" }
+        : { stroke: "var(--zk-prism-cyan)", fill: "var(--zk-prism-emerald)" };
   const clipId = `zk-vial-clip-${clamped}`;
 
   return (
@@ -183,7 +183,7 @@ export const ComposerTelemetryDock = memo(function ComposerTelemetryDock({
               <Gauge
                 className={cn(
                   "size-3.5 shrink-0",
-                  telemetry.isRunning ? "animate-pulse text-[#38BDF8]" : "text-foreground-subtlest",
+                  telemetry.isRunning ? "animate-pulse text-zk-cyan" : "text-foreground-subtlest",
                 )}
               />
               {telemetry.turnsCount > 0 ? (
@@ -198,7 +198,7 @@ export const ComposerTelemetryDock = memo(function ComposerTelemetryDock({
                   <span aria-hidden="true" className="text-border">
                     ·
                   </span>
-                  <span className="inline-flex items-center gap-0.5 font-mono font-medium text-[#38BDF8]">
+                  <span className="inline-flex items-center gap-0.5 font-mono font-medium text-zk-cyan">
                     <Zap className="size-3" />
                     {displayTps} tok/s
                   </span>
@@ -214,7 +214,7 @@ export const ComposerTelemetryDock = memo(function ComposerTelemetryDock({
           >
             <div className="flex items-center justify-between pb-2.5 text-ui-sm font-medium text-foreground">
               <span className="inline-flex items-center gap-1.5">
-                <Gauge className="size-3.5 text-[#38BDF8]" />
+                <Gauge className="size-3.5 text-zk-cyan" />
                 会话性能统计
               </span>
               <span className="font-mono text-ui-xs text-foreground-subtle">
@@ -232,7 +232,7 @@ export const ComposerTelemetryDock = memo(function ComposerTelemetryDock({
                 </>
               ) : null}
               <dt className="text-foreground-subtlest">输出速度 (TPS)</dt>
-              <dd className="text-right font-mono font-medium text-[#38BDF8]">
+              <dd className="text-right font-mono font-medium text-zk-cyan">
                 {displayTps ? `${displayTps} tok/s` : "等待输出"}
               </dd>
               <dt className="text-foreground-subtlest">首字平均 (TTFT)</dt>
@@ -257,7 +257,7 @@ export const ComposerTelemetryDock = memo(function ComposerTelemetryDock({
                     <Layers className="size-3" />
                     子智能体协作
                   </dt>
-                  <dd className="text-right font-mono text-[#818CF8]">
+                  <dd className="text-right font-mono text-zk-indigo">
                     {telemetry.totalSubagents} 次派发
                   </dd>
                 </>
@@ -269,13 +269,13 @@ export const ComposerTelemetryDock = memo(function ComposerTelemetryDock({
                 onClick={() => setStatsDialogOpen(true)}
                 className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-ui-xs font-medium text-foreground-subtle hover:bg-surface-hover hover:text-foreground"
               >
-                <TableProperties className="size-3.5 text-[#10A37F]" />
+                <TableProperties className="size-3.5 text-zk-emerald" />
                 逐轮统计详情
               </button>
               <button
                 type="button"
                 onClick={openTelemetryDashboard}
-                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-ui-xs font-medium text-[#38BDF8] hover:bg-surface-hover"
+                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-ui-xs font-medium text-zk-cyan hover:bg-surface-hover"
               >
                 <BarChart3 className="size-3.5" />
                 数据大屏
@@ -305,10 +305,10 @@ export const ComposerTelemetryDock = memo(function ComposerTelemetryDock({
                     className={cn(
                       "inline-flex items-center gap-0.5 font-mono font-medium",
                       (activeCacheRate ?? 0) >= 0.8
-                        ? "text-[#10A37F]"
+                        ? "text-zk-emerald"
                         : (activeCacheRate ?? 0) >= 0.5
-                          ? "text-[#38BDF8]"
-                          : "text-[#F59E0B]",
+                          ? "text-zk-cyan"
+                          : "text-zk-amber",
                     )}
                   >
                     <Flame className="size-3" />
@@ -326,7 +326,7 @@ export const ComposerTelemetryDock = memo(function ComposerTelemetryDock({
           >
             <div className="flex items-center justify-between gap-2 pb-2.5 text-ui-sm font-medium text-foreground">
               <span className="inline-flex items-center gap-1.5">
-                <Database className="size-3.5 text-[#10A37F]" />
+                <Database className="size-3.5 text-zk-emerald" />
                 Token 用量与缓存
               </span>
               <span className="font-mono text-ui-xs text-foreground">
@@ -364,7 +364,7 @@ export const ComposerTelemetryDock = memo(function ComposerTelemetryDock({
             </div>
             <dl className="grid grid-cols-[minmax(96px,auto)_minmax(0,1fr)] gap-x-4 gap-y-1.5">
               <dt className="text-foreground-subtlest">缓存命中率</dt>
-              <dd className="text-right font-mono font-medium text-[#10A37F]">
+              <dd className="text-right font-mono font-medium text-zk-emerald">
                 {cachePctDock !== null ? `${cachePctDock}%` : "—"}
               </dd>
               <dt className="text-foreground-subtlest">未缓存输入</dt>
@@ -372,13 +372,13 @@ export const ComposerTelemetryDock = memo(function ComposerTelemetryDock({
                 {formatExactTokens(telemetry.uncachedInputTokens)} tok
               </dd>
               <dt className="text-foreground-subtlest">缓存读取</dt>
-              <dd className="text-right font-mono text-[#10A37F]">
+              <dd className="text-right font-mono text-zk-emerald">
                 {formatExactTokens(telemetry.cacheReadTokens)} tok
               </dd>
               {telemetry.cacheWriteTokens > 0 ? (
                 <>
                   <dt className="text-foreground-subtlest">缓存写入</dt>
-                  <dd className="text-right font-mono text-[#818CF8]">
+                  <dd className="text-right font-mono text-zk-indigo">
                     {formatExactTokens(telemetry.cacheWriteTokens)} tok
                   </dd>
                 </>
@@ -390,7 +390,7 @@ export const ComposerTelemetryDock = memo(function ComposerTelemetryDock({
               {telemetry.reasoningTokens > 0 ? (
                 <>
                   <dt className="text-foreground-subtlest">其中深度推理</dt>
-                  <dd className="text-right font-mono text-[#818CF8]">
+                  <dd className="text-right font-mono text-zk-indigo">
                     {formatExactTokens(telemetry.reasoningTokens)} tok
                   </dd>
                 </>
@@ -431,7 +431,7 @@ export const ComposerTelemetryDock = memo(function ComposerTelemetryDock({
               <div className="my-2.5 flex h-1.5 w-full gap-0.5 overflow-hidden rounded-full bg-surface">
                 {contextBuckets.system > 0 ? (
                   <div
-                    className="h-full bg-[#38BDF8]"
+                    className="h-full bg-zk-cyan"
                     style={{
                       width: `${Math.max(2, (contextPct * contextBuckets.system) / bucketTotal)}%`,
                     }}
@@ -439,7 +439,7 @@ export const ComposerTelemetryDock = memo(function ComposerTelemetryDock({
                 ) : null}
                 {contextBuckets.tools > 0 ? (
                   <div
-                    className="h-full bg-[#818CF8]"
+                    className="h-full bg-zk-indigo"
                     style={{
                       width: `${Math.max(2, (contextPct * contextBuckets.tools) / bucketTotal)}%`,
                     }}
@@ -447,7 +447,7 @@ export const ComposerTelemetryDock = memo(function ComposerTelemetryDock({
                 ) : null}
                 {contextBuckets.messages > 0 ? (
                   <div
-                    className="h-full bg-[#10A37F]"
+                    className="h-full bg-zk-emerald"
                     style={{
                       width: `${Math.max(2, (contextPct * contextBuckets.messages) / bucketTotal)}%`,
                     }}
@@ -456,21 +456,21 @@ export const ComposerTelemetryDock = memo(function ComposerTelemetryDock({
               </div>
               <dl className="grid grid-cols-[minmax(100px,auto)_minmax(0,1fr)] gap-y-1.5 text-ui-xs">
                 <dt className="inline-flex items-center gap-1.5 text-foreground-subtle">
-                  <span className="size-2 rounded-[2px] bg-[#38BDF8]" />
+                  <span className="size-2 rounded-[2px] bg-zk-cyan" />
                   系统与安全内核
                 </dt>
                 <dd className="text-right font-mono text-foreground-subtle">
                   ~{formatCompactTokens(contextBuckets.system)}
                 </dd>
                 <dt className="inline-flex items-center gap-1.5 text-foreground-subtle">
-                  <span className="size-2 rounded-[2px] bg-[#818CF8]" />
+                  <span className="size-2 rounded-[2px] bg-zk-indigo" />
                   工具与 MCP 定义
                 </dt>
                 <dd className="text-right font-mono text-foreground-subtle">
                   ~{formatCompactTokens(contextBuckets.tools)}
                 </dd>
                 <dt className="inline-flex items-center gap-1.5 text-foreground-subtle">
-                  <span className="size-2 rounded-[2px] bg-[#10A37F]" />
+                  <span className="size-2 rounded-[2px] bg-zk-emerald" />
                   对话上下文消息
                 </dt>
                 <dd className="text-right font-mono text-foreground-subtle">
@@ -491,7 +491,7 @@ export const ComposerTelemetryDock = memo(function ComposerTelemetryDock({
           type="button"
           onClick={openTelemetryDashboard}
           data-testid="zkalicode-dock-open-dashboard"
-          className="zk-dsh-pill inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-ui-xs text-foreground-subtlest hover:bg-surface-hover hover:text-[#38BDF8]"
+          className="zk-dsh-pill inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-ui-xs text-foreground-subtlest hover:bg-surface-hover hover:text-zk-cyan"
           title="打开 Token 与网安作战数据大屏"
         >
           <BarChart3 className="size-3.5" />

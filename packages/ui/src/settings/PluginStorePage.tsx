@@ -45,14 +45,11 @@ import {
   isPluginVisibleForLoginRegion,
   isStoreItemInstallBlocked,
   resolveItemDisplayName,
-  resolvePluginLoginRegion,
   resolvePluginDisplayName,
   type PluginLoginRegion,
   type StorePluginItem,
 } from "@/settings/pluginStoreListing.js";
 import { ZCODE_OFFICIAL_PLUGIN_MARKETPLACE_ID } from "@zcode/shared";
-import { useOAuth } from "@/hooks/useOAuth.js";
-import { useZCodeStore } from "@/store/StoreProvider.js";
 import { PluginUninstallConfirmDialog } from "@/settings/PluginUninstallConfirmDialog.js";
 import { usePluginUninstall } from "@/settings/usePluginUninstall.js";
 import { claimMarketplaceAutoRefresh } from "@/settings/officialMarketplaceAutoRefresh.js";
@@ -907,33 +904,12 @@ export function PluginStorePage({
 }
 
 /**
- * 插件商店的登录区域（docs/plugin-marketplace-ui-ux.md「按登录区域定向展示」）。
- *
- * 区域只从 useOAuth 的读取状态（activeProvider、loadingProviders、activeProviderReadFailed）派生，
- * 不另外缓存；读取中或失败为 unknown。useOAuth 只在挂载时读一次
- * activeProvider；商店页常驻时用户可能退出、换号或换入口，所以订阅 store 里现成的登录信号
- * （用户身份与 OAuth 成功序号），变化时重新读取。不用超时或轮询。
+ * ZkaliCode 本地自主模式已移除 ZCode 云端 OAuth 体系：
+ * 插件商店不再受云端账号登录区域或凭据读取异常过滤，始终完整呈现全部开源与官方插件。
  */
 function usePluginLoginRegion(): { region: PluginLoginRegion; pending: boolean } {
-  const { activeProvider, activeProviderReadFailed, loadingProviders, refreshProviders } =
-    useOAuth();
-  const userId = useZCodeStore((state) => state.user?.id ?? null);
-  const oauthSuccessSeq = useZCodeStore((state) => state.oauthSuccessSeq);
-  // 挂载时 useOAuth 已经读过一次，这里只响应之后的登录状态变化。
-  const observedRef = useRef({ userId, oauthSuccessSeq });
-  useEffect(() => {
-    const observed = observedRef.current;
-    if (observed.userId === userId && observed.oauthSuccessSeq === oauthSuccessSeq) return;
-    observedRef.current = { userId, oauthSuccessSeq };
-    void refreshProviders();
-  }, [oauthSuccessSeq, refreshProviders, userId]);
   return {
-    region: resolvePluginLoginRegion({
-      activeProvider,
-      loading: loadingProviders,
-      readFailed: activeProviderReadFailed,
-    }),
-    // 只有读取中才让营销跳转等待；读取失败是确定的结果，不等。
-    pending: loadingProviders,
+    region: "none",
+    pending: false,
   };
 }

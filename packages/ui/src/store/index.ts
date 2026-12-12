@@ -36,7 +36,7 @@ import {
   persistTaskNotificationEnabled,
   persistTaskNotificationSoundEnabled,
 } from "@/lib/taskNotificationPreferences.js";
-import type { Theme } from "../useTheme.js";
+import type { ResolvedTheme, Theme } from "../useTheme.js";
 import { applyTheme, normalizeThemePreference, resolveTheme } from "../useTheme.js";
 import {
   applyWallpaperSettings,
@@ -140,8 +140,10 @@ export interface ZCodeState {
   interfaceMode: InterfaceMode;
   setInterfaceMode: (mode: InterfaceMode) => void;
 
-  /** 当前主题 */
+  /** 当前主题偏好（支持 system 跟随系统 / zai-dark / zai-light） */
   theme: Theme;
+  /** 实时解析后的主题色阶，跟随系统明暗变化自动更新 */
+  resolvedTheme: ResolvedTheme;
   setTheme: (theme: Theme) => void;
 
   /** 当前语言 */
@@ -309,6 +311,11 @@ export function createZCodeStore(
   let loginEntryRequestSeq = 0;
   let cleanupSystemThemeListener: (() => void) | null = null;
   let syncSystemThemeListener = (_theme: Theme) => {};
+  // ZkaliCode 默认启用跟随系统自适应主题（浅色/深色自动联动），同时优先尊重已保存用户偏好。
+  const initialTheme = normalizeThemePreference(
+    (readSafeLocalStorage("zcode-theme") as Theme) || "system",
+  );
+  const initialResolvedTheme = resolveTheme(initialTheme);
 
   const useStore = create<ZCodeState>()((set, get) => ({
     interfaceMode: normalizeInterfaceMode(readSafeLocalStorage(INTERFACE_MODE_STORAGE_KEY)),
@@ -323,16 +330,15 @@ export function createZCodeStore(
       writeSafeLocalStorage(INTERFACE_MODE_STORAGE_KEY, interfaceMode);
       set({ interfaceMode });
     },
-    // 默认主题统一收敛到 Zai dark，避免首次启动时 store 与其他主题入口表现不一致。
-    // 仍然优先尊重 localStorage 中已保存的用户选择，不覆盖已有偏好。
-    theme: normalizeThemePreference((readSafeLocalStorage("zcode-theme") as Theme) || "zai-dark"),
+    theme: initialTheme,
+    resolvedTheme: initialResolvedTheme,
     setTheme: (theme: Theme) => {
       const normalizedTheme = normalizeThemePreference(theme);
       writeSafeLocalStorage("zcode-theme", normalizedTheme);
       syncSystemThemeListener(normalizedTheme);
       applyTheme(normalizedTheme);
 
-      set({ theme: normalizedTheme });
+      set({ theme: normalizedTheme, resolvedTheme: resolveTheme(normalizedTheme) });
     },
 
     locale: readSafeLocalStorage("zcode-locale") || "zh-CN",
@@ -521,9 +527,10 @@ export function createZCodeStore(
         return;
       }
 
-      // system 模式需要持续订阅系统亮暗变化，不能只在切换到 system 的瞬间应用一次。
-      // 否则用户后续切系统主题时，DOM 上的 dark class 不会同步更新，看起来就像“跟随系统失效”。
+      // system 模式需要持续订阅系统亮暗变化，不仅更新 DOM dark class，
+      // 同步刷新 Zustand resolvedTheme 让 React 图表、壁纸与代码高亮实时响应系统切换。
       applyTheme("system");
+      useStore.setState({ resolvedTheme: resolveTheme("system") });
     };
 
     if (typeof mediaQuery.addEventListener === "function") {

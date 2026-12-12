@@ -37,7 +37,7 @@ export const HourlyPulseCard = memo(function HourlyPulseCard({
       <div className="flex items-start justify-between gap-2">
         <div>
           <h2 className="flex items-center gap-2 text-ui-base font-semibold text-foreground">
-            <Clock className="size-4 text-[#38BDF8]" />
+            <Clock className="size-4 text-zk-cyan" />
             <span>24h 作战节律脉冲</span>
           </h2>
           <p className="mt-0.5 text-ui-xs text-foreground-subtle">按本地时区聚合每小时请求强度</p>
@@ -45,7 +45,7 @@ export const HourlyPulseCard = memo(function HourlyPulseCard({
         {hasAny ? (
           <div className="rounded-lg border border-border/80 bg-background/70 px-2.5 py-1 text-right font-mono text-ui-2xs tabular-nums">
             <div className="text-foreground-subtlest">峰值时段</div>
-            <div className="font-semibold text-[#38BDF8]">
+            <div className="font-semibold text-zk-cyan">
               {peak.label} · {formatCompactTokens(peak.totalTokens)}
             </div>
           </div>
@@ -58,11 +58,11 @@ export const HourlyPulseCard = memo(function HourlyPulseCard({
           const heightPct = bucket.totalTokens > 0 ? Math.max(8, Math.round(ratio * 100)) : 4;
           const barColor =
             ratio >= 0.75
-              ? "bg-[#10A37F]"
+              ? "bg-zk-emerald"
               : ratio >= 0.4
-                ? "bg-[#38BDF8]/80"
+                ? "bg-zk-cyan/80"
                 : bucket.totalTokens > 0
-                  ? "bg-[#38BDF8]/40"
+                  ? "bg-zk-cyan/40"
                   : "bg-surface-hover";
           return (
             <div

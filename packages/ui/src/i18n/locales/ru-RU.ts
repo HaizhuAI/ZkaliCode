@@ -3539,6 +3539,7 @@ const ruRU: Record<string, string> = {
   "settings.uiFontSizeDescription":
     "Меняет размер текста интерфейса без изменения значков и размеров макета.",
   "settings.agentBehavior.title": "Поведение и инструменты",
+  "settings.permissions.title": "Разрешения и песочница",
   "settings.systemTitle": "Общие",
   "settings.systemDescription": "Эти параметры влияют на работу текущего окна.",
   "settings.locale": "Язык",

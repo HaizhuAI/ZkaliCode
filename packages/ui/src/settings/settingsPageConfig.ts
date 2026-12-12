@@ -23,6 +23,8 @@ import {
   HardDrive,
   Keyboard,
   FileSearch,
+  RefreshCw,
+  Shield,
   User,
 } from "lucide-react";
 import { isSettingsSectionEnabled, type SettingsSectionId } from "@/lib/settingsNavigation.js";
@@ -99,6 +101,12 @@ const BASE_SETTINGS_SECTIONS: SettingsSectionDefinition[] = [
     id: "personalization",
     icon: User,
     titleId: "settings.personalization.title",
+    groupId: "agentCapabilities",
+  },
+  {
+    id: "permissions",
+    icon: Shield,
+    titleId: "settings.permissions.title",
     groupId: "agentCapabilities",
   },
   {
@@ -192,7 +200,14 @@ const BASE_SETTINGS_SECTIONS: SettingsSectionDefinition[] = [
     titleId: "settings.workspaceFileSearch.title",
     groupId: "basics",
   },
-  // ZkaliCode 自主模式仅保留本地与团队核心数据统计项（移除依赖 ZCode 云端账号的 dataSync 与 shares）。
+  // 完整保留开源本地→远程设备配置同步与迁移向导（无 ZCode 云端账号依赖）；仅移除依赖云端账号的 shares。
+  {
+    id: "dataSync",
+    icon: RefreshCw,
+    titleId: "remoteSync.title",
+    contentTitleId: "remoteSync.title",
+    groupId: "dataAndStats",
+  },
   {
     id: "usage",
     icon: BarChart3,

@@ -260,6 +260,21 @@ export function registerPlatformIpcHandlers(options: {
     },
   );
 
+  let nativeThemeSyncBound = false;
+  const ensureNativeThemeSync = () => {
+    if (nativeThemeSyncBound) return;
+    nativeThemeSyncBound = true;
+    nativeTheme.on("updated", () => {
+      if (nativeTheme.themeSource !== "system") return;
+      const overlayTheme = getWindowOverlayTheme();
+      for (const win of BrowserWindow.getAllWindows()) {
+        if (!win.isDestroyed()) {
+          applyWindowsTitleBarTheme(win, overlayTheme);
+        }
+      }
+    });
+  };
+
   ipcMain.handle(PlatformChannels.SetTitleBarTheme, (event, theme: string) => {
     const senderWindow = BrowserWindow.fromWebContents(event.sender);
     if (!senderWindow) {
@@ -272,6 +287,7 @@ export function registerPlatformIpcHandlers(options: {
     }
 
     nativeTheme.themeSource = theme;
+    ensureNativeThemeSync();
     applyWindowsTitleBarTheme(senderWindow, theme === "system" ? getWindowOverlayTheme() : theme);
   });
 

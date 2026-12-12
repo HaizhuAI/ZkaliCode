@@ -11,6 +11,15 @@ import {
   formatTps,
   resolveTurnMetricsFromHeader,
 } from "../../../../../packages/ui/src/v4/telemetry/zkali-dsh/dshFormatters.ts";
+import {
+  DEFAULT_ZKALI_SANDBOX_SETTINGS,
+  ZKALI_GUARDED_COMMAND_RULES,
+  ZKALI_PERMISSION_TIERS,
+  ZKALI_SANDBOX_PROFILES,
+  getPermissionTierMeta,
+  normalizeZkaliPermissionMode,
+  normalizeZkaliSandboxProfile,
+} from "../../../../../packages/ui/src/settings/permissions-sandbox/sandboxPolicy.ts";
 
 test("formatCacheHitPercent preserves honest non-100% precision on near-total hits", () => {
   assert.equal(formatCacheHitPercent(0, 0), null);
@@ -153,4 +162,37 @@ test("deriveSessionTelemetry aggregates multi-turn metrics and latest turn veloc
   assert.equal(summary.totalToolCalls, 2);
   assert.equal(summary.totalSubagents, 1);
   assert.equal(summary.contextPercent, 10);
+});
+
+test("sandboxPolicy exposes 5 real permission tiers, 3 sandbox profiles, and safe fallbacks", () => {
+  assert.deepEqual(
+    ZKALI_PERMISSION_TIERS.map((tier) => tier.id),
+    ["plan", "build", "edit", "guarded", "yolo"],
+  );
+  assert.deepEqual(
+    ZKALI_SANDBOX_PROFILES.map((profile) => profile.id),
+    ["read-only", "workspace-write", "full-access"],
+  );
+  assert.ok(ZKALI_GUARDED_COMMAND_RULES.length >= 6);
+
+  assert.equal(normalizeZkaliPermissionMode("build"), "build");
+  assert.equal(normalizeZkaliPermissionMode("edit"), "edit");
+  assert.equal(normalizeZkaliPermissionMode("guarded"), "guarded");
+  assert.equal(normalizeZkaliPermissionMode("yolo"), "yolo");
+  assert.equal(normalizeZkaliPermissionMode("unknown-mode"), DEFAULT_ZKALI_SANDBOX_SETTINGS.defaultMode);
+  assert.equal(normalizeZkaliPermissionMode(null), "build");
+
+  assert.equal(normalizeZkaliSandboxProfile("read-only"), "read-only");
+  assert.equal(normalizeZkaliSandboxProfile("workspace-write"), "workspace-write");
+  assert.equal(normalizeZkaliSandboxProfile("full-access"), "full-access");
+  assert.equal(
+    normalizeZkaliSandboxProfile("invalid"),
+    DEFAULT_ZKALI_SANDBOX_SETTINGS.sandboxProfile,
+  );
+
+  assert.equal(getPermissionTierMeta("edit").badge, "Auto");
+  assert.equal(getPermissionTierMeta("guarded").badge, "Turbo");
+  assert.equal(getPermissionTierMeta("yolo").badge, "Full");
+  assert.equal(getPermissionTierMeta("plan").badge, "Plan");
+  assert.equal(getPermissionTierMeta("nonexistent").id, "build");
 });

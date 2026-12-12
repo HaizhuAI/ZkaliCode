@@ -21,10 +21,15 @@ colors:
   textSecondaryLight: "#5D5D5D"
   textTertiaryLight: "#767676"
   accentEmerald: "#10A37F"
+  accentEmeraldLight: "#0B7A5E"
   accentCyan: "#38BDF8"
+  accentCyanLight: "#0369A1"
   accentIndigo: "#818CF8"
+  accentIndigoLight: "#4F46E5"
   accentAmber: "#F59E0B"
+  accentAmberLight: "#B45309"
   accentRose: "#F43F5E"
+  accentRoseLight: "#BE123C"
 typography:
   display:
     fontFamily: "Segoe UI Variable Display, Inter, PingFang SC, Microsoft YaHei UI, sans-serif"
@@ -110,20 +115,22 @@ ZkaliCode is an autonomous cybersecurity team AI agent desktop IDE and CLI built
 
 Its visual direction merges three coherent references:
 
-1. **ChatGPT Latest Windows Desktop Client**: Calm neutral graphite dark (`#212121` canvas / `#171717` sidebar / `#2F2F2F` elevated capsule composer and right-aligned user bubbles) and pure daylight (`#FFFFFF` / `#F9F9F9` / `#F4F4F4`), single-line borderless top bar, centered reading column (`<= 820px`), and zero visual clutter.
-2. **DSH (DeepSeek Harness) Conversation Telemetry**: Crisp `tabular-nums` per-turn metrics (`tok/s`, `TTFT`, honest cache-hit percentage, token breakdown popover, 4-segment sqrt-scaled latency bar) and a centered 3-pill bottom Status Dock directly below the composer (`ActivityPill`, `UsagePill`, `ContextMeter`).
-3. **Obsidian Prism Optical Data Screen**: Smoked-obsidian glass surfaces, animated shallow-water context and cache-efficiency vials, dual-axis token velocity and cache-hit charts, and 12-week luminous activity heatmaps inside the dedicated Token & Security Operations Analytics Dashboard.
+1. **ChatGPT Latest Windows Desktop Client (Adaptive Light / Dark / System)**: Calm neutral graphite dark (`#212121` canvas / `#171717` sidebar / `#2F2F2F` elevated capsule composer and right-aligned user bubbles) and crisp daylight (`#FFFFFF` / `#F9F9F9` / `#F4F4F4`), defaulting to `system` (`prefers-color-scheme`) with reactive `resolvedTheme`, live Windows 11 native titlebar overlay sync, and 1-click sidebar theme cycling.
+2. **Minimalist Big-Tech Geometric Line-Art Brand Identity**: Single-stroke continuous hexagonal `< Z >` monoline emblem (`ZkaliCodeLogo` vector component + paired high-contrast Dark/Light master marks iterated with NanoBanana 3) combining left/right code brackets (`< >`) and a crisp central `Z` diagonal with exact 180-degree rotational symmetry and theme-adaptive `currentColor` stroke rendering from `16px` to `512px`.
+3. **5-Tier Sandbox & Execution Permission Governance**: Real engine-backed execution tiers directly selectable from the floating composer toolbar (`Shift+Tab` or menu) and configurable as session defaults in Settings -> **权限与沙箱**: orthogonal `Plan` read-only toggle paired with `Safe (build)` -> `Auto (edit)` -> `Turbo (guarded)` -> `Full Access (yolo)`, plus 3 sandbox boundary presets (`Read-Only Audit` / `Workspace Write` / `Full Host Access`) and built-in Guarded dangerous-command interception.
+4. **DSH (DeepSeek Harness) Conversation Telemetry**: Crisp `tabular-nums` per-turn metrics (`tok/s`, `TTFT`, honest cache-hit percentage, token breakdown popover, 4-segment sqrt-scaled latency bar) and a centered 3-pill bottom Status Dock directly below the composer (`ActivityPill`, `UsagePill`, `ContextMeter`).
+5. **Obsidian Prism Optical Data Screen**: Smoked-obsidian glass surfaces, animated shallow-water context and cache-efficiency vials with dual-theme `currentColor` glass rims, dual-axis token velocity and cache-hit charts, and 12-week luminous activity heatmaps inside the dedicated Token & Security Operations Analytics Dashboard.
 
 ## Colors
 
 - **Neutral Architecture First**: Chat surfaces stay strictly neutral (`{colors.canvasDark}`, `{colors.sidebarDark}`, `{colors.elevatedDark}` in dark mode; `{colors.canvasLight}`, `{colors.sidebarLight}`, `{colors.elevatedLight}` in light mode) so code diffs, exploit payloads, and Markdown prose remain effortless to read during multi-hour engagements.
-- **Purposeful Optical Accents**:
-  - `{colors.accentEmerald}` (`#10A37F`): High cache hit rates (`>= 80%`), active local gateways (`:17332` / `:17331`), primary positive telemetry, and optical prism refraction.
-  - `{colors.accentCyan}` (`#38BDF8`): Decode throughput (`tok/s`), shallow-water fluid context gauge, TTFT bars, and active focus cues.
-  - `{colors.accentIndigo}` (`#818CF8`): Reasoning tokens, tool definitions breakdown segment, and subagent delegation indicators.
-  - `{colors.accentAmber}` (`#F59E0B`): Cache miss warnings (`< 50%`), elevated context pressure (`75%–90%`), and tool execution latency.
-  - `{colors.accentRose}` (`#F43F5E`): Critical context saturation (`>= 90%`), failed commands, and destructive actions.
-- All text tokens maintain at least WCAG AA `4.5:1` contrast against their paired surfaces in both dark and light modes.
+- **Purposeful Dual-Theme Optical Accents**:
+  - `{colors.accentEmerald}` (`#10A37F` dark / `{colors.accentEmeraldLight}` `#0B7A5E` light): High cache hit rates (`>= 80%`), active local gateways (`:17332` / `:17331`), primary positive telemetry, and optical prism refraction.
+  - `{colors.accentCyan}` (`#38BDF8` dark / `{colors.accentCyanLight}` `#0369A1` light): Decode throughput (`tok/s`), `Auto (edit)` permission mode, shallow-water fluid context gauge, TTFT bars, and active focus cues.
+  - `{colors.accentIndigo}` (`#818CF8` dark / `{colors.accentIndigoLight}` `#4F46E5` light): Reasoning tokens, `Plan` read-only indicator, tool definitions breakdown segment, and subagent delegation indicators.
+  - `{colors.accentAmber}` (`#F59E0B` dark / `{colors.accentAmberLight}` `#B45309` light): `Turbo (guarded)` permission mode, cache miss warnings (`< 50%`), elevated context pressure (`75%–90%`), and tool execution latency.
+  - `{colors.accentRose}` (`#F43F5E` dark / `{colors.accentRoseLight}` `#BE123C` light): `Full Access (yolo)` warning tier, critical context saturation (`>= 90%`), failed commands, and destructive actions.
+- All text and semantic accent tokens use CSS variables (`--zk-prism-*`) calibrated to maintain at least WCAG AA `4.5:1` contrast against both dark (`#212121`) and light (`#FFFFFF`) surfaces. Ambient wallpapers default to off (`enabled: false`) and switch their readability scrim automatically between obsidian dark and frosted daylight white (`rgba(255,255,255,0.78)`) via reactive `resolvedTheme`.
 
 ## Typography
 
@@ -164,6 +171,8 @@ Its visual direction merges three coherent references:
 
 ## Components
 
+- **Minimalist Brand Mark (`ZkaliCodeLogo`)**: Theme-adaptive SVG vector twin of the NanoBanana 3 Round-3 continuous hexagonal `< Z >` monoline mark (`stroke="currentColor"`), rendered cleanly without raster borders in the titlebar, sidebar footer, startup splash, empty conversation canvas, and Obsidian-Prism Data Screen hero.
+- **Sandbox & Execution Permission Picker (`V4ComposerModeSwitch` + `PermissionsSandboxSection`)**: Floating `336px` composer popover exposing the orthogonal `Plan 只读规划` switch, four progressive engine-backed permission radio cards (`Safe / build`, `Auto / edit`, `Turbo / guarded`, `Full Access / yolo`), `Shift+Tab` cycling hint, and a deep link to Settings -> **权限与沙箱** (where default session mode, 3-tier sandbox boundary preset, guarded high-risk command guardrails, and network egress rules are managed).
 - **Turn Telemetry Footer**: Action icons (`Copy`, `Fork`, `Hook Details`) paired with live/completed `tok/s`, `TTFT`, honest `缓存命中 %`, clickable `用量 XX.XK tok` trigger, and timestamp. Clicking opens the DSH-exact breakdown dialog with a 4-segment sqrt-scaled latency bar (`TTFT / Decode / Tool / Other`).
 - **Composer Bottom Telemetry Dock**: Three compact `tabular-nums` pills below the capsule composer (`ActivityPill`, `UsagePill`, `ObsidianPrismContextVial`) plus local gateway status indicators (`:17332` / `:17331`).
 - **Obsidian-Prism Token & Agent Data Screen**: Full-canvas Bento dashboard with hero shallow-water cache/context vial, 4 KPI telemetry cards, dual-axis daily token velocity & cache-hit chart, 12-week activity heatmap, 24-hour operational pulse, per-model speed/cache comparison matrix, and top cybersecurity MCP tool telemetry.

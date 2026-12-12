@@ -3566,6 +3566,7 @@ const jaJP: Record<string, string> = {
   "settings.uiFontSizeDescription":
     "アイコンやレイアウトのサイズを変えずに、インターフェースの文字サイズを調整します。",
   "settings.agentBehavior.title": "動作とツール",
+  "settings.permissions.title": "権限とサンドボックス",
   "settings.systemTitle": "一般",
   "settings.systemDescription": "これらの設定は現在のウィンドウの使い勝手に影響します。",
   "settings.locale": "言語",

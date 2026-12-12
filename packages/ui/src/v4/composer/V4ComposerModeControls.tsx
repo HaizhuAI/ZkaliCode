@@ -1,40 +1,50 @@
 import { modeTriggerColor } from "@/chat-input-toolbar/display-help.js";
 import { memo, useCallback, useMemo } from "react";
-import { LightbulbIcon, XIcon, ChevronDownIcon } from "lucide-react";
+import {
+  ChevronDownIcon,
+  LightbulbIcon,
+  LockIcon,
+  Settings2Icon,
+  XIcon,
+} from "lucide-react";
 import {
   ZCODE_AGENT_PROVIDER,
   getZCodeAgentAvailableModes,
   type ZCodeConfigOption,
 } from "@zcode/shared";
 import {
-  TID_CHAT_MODE_SELECT_TRIGGER,
   TID_CHAT_MODE_SELECT_ITEM,
+  TID_CHAT_MODE_SELECT_TRIGGER,
   TID_V4_COMPOSER_INPUT,
   testId,
 } from "@zcode/shared/test-ids";
 import {
   DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
   DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
+  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu.js";
 import { RollingToolbarLabel } from "@/chat-input-toolbar/RollingToolbarLabel.js";
 import { Button } from "@/components/ui/button.js";
 import { cn } from "@/components/lib/utils.js";
 import {
-  getModeOptionDisplayLabel,
   getModeOptionDescriptionMessageId,
+  getModeOptionDisplayLabel,
   resolveModeOptionIcon,
 } from "@/chat-input-toolbar/display.js";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
 import { useYoloModeConfirmation } from "@/hooks/useConfirmDialog.js";
 import { useConfirmDialogStore } from "@/store/confirmDialogStore.js";
 import { isCoarseTouchDevice } from "@/lib/pickerFocus.js";
+import { setPendingSettingsSectionIntent } from "@/lib/settingsNavigation.js";
+import { useOptionalTabStore } from "@/store/TabStoreProvider.js";
 import { useShortcutCommandLabel } from "@/shortcuts/useShortcutBindings.js";
 import { ControlHintTooltip } from "@/ControlHintTooltip.js";
+import { getPermissionTierMeta } from "@/settings/permissions-sandbox/index.js";
 import {
   getNextConfigSelectValue,
   useToolbarShortcutBindings,
@@ -43,7 +53,12 @@ import type { V4ComposerToolbarProps } from "@/v4/composer/V4ComposerToolbar.js"
 
 function noop(): void {}
 
-/** Plan 是独立勾选项，三种权限仍为单选；只编辑草稿，不向 Runtime 发切换命令。 */
+/**
+ * ZkaliCode 5 级沙箱与执行权限选择器：
+ * - 顶部独立正交开关：Plan 只读规划模式（只读分析与方案设计，禁止写盘与高危执行）
+ * - 4 级递进权限单选：Safe 安全审批 (build) → Auto 自动编辑 (edit) → Turbo 智能护栏 (guarded) → 完全访问 (yolo)
+ * - 底部直达「权限与沙箱设置」面板，管理默认预设与高危护栏策略
+ */
 function V4ComposerModeSwitchImpl({
   provider,
   draftConfig,
@@ -63,6 +78,7 @@ function V4ComposerModeSwitchImpl({
   | "onSwitchMode"
 >) {
   const { intl } = useZCodeIntl();
+  const openSettingsTab = useOptionalTabStore((state) => state.openSettingsTab);
   // 原草稿回调随 scope 换代，旧确认不能把权限写入后来选中的任务。
   const confirmMode = useYoloModeConfirmation(disabled ? null : onSwitchMode, draftConfig?.mode);
   const requestSwitchMode = useCallback(
@@ -71,19 +87,24 @@ function V4ComposerModeSwitchImpl({
     },
     [confirmMode, onSwitchMode],
   );
+  const openSandboxSettings = useCallback(() => {
+    setPendingSettingsSectionIntent("permissions");
+    openSettingsTab();
+  }, [openSettingsTab]);
+
   const displayProvider = provider ?? ZCODE_AGENT_PROVIDER;
   const modeShortcutLabel = useShortcutCommandLabel("cycleSessionMode");
   const modes = getZCodeAgentAvailableModes();
   const permissions = modes.filter((mode) => mode.id !== "plan");
-  // 新菜单隐藏 Edit，但历史草稿仍可回显，不能因候选变化隐藏整个权限入口。
   const selected =
     permissions.find((mode) => mode.id === draftConfig?.mode) ??
-    (draftConfig?.mode === "edit" ? { id: "edit", name: "Edit" } : undefined);
-  const label = (mode: (typeof modes)[number]) =>
+    (draftConfig?.mode === "edit"
+      ? { id: "edit", name: "Edit automatically" }
+      : permissions[0]);
+  const label = (mode: { id: string; name: string }) =>
     getModeOptionDisplayLabel(intl, displayProvider, { value: mode.id, name: mode.name });
   const plan = modes.find((mode) => mode.id === "plan")!;
   const planLabel = label(plan);
-  // Plan 拆成独立勾选项后仍需保留原菜单说明，复用相同的国际化映射。
   const planDescriptionId = getModeOptionDescriptionMessageId(displayProvider, { value: plan.id });
   const modeOption = useMemo<ZCodeConfigOption>(
     () => ({
@@ -112,7 +133,10 @@ function V4ComposerModeSwitchImpl({
     onCycleThoughtLevel: noop,
   });
   if (!selected) return null;
+
   const Icon = resolveModeOptionIcon(selected.id);
+  const selectedMeta = getPermissionTierMeta(draftConfig?.planEnabled ? "plan" : selected.id);
+
   return (
     <div className="flex min-w-0 items-center gap-1">
       <DropdownMenu
@@ -120,7 +144,7 @@ function V4ComposerModeSwitchImpl({
         onOpenChange={(open) => onConfigPickerOpenChange("mode", open)}
       >
         <ControlHintTooltip
-          title={intl.formatMessage({ id: "chat.toolbar.mode.label" })}
+          title={`${intl.formatMessage({ id: "chat.toolbar.mode.label" })} · ${selectedMeta.sandboxLabel}`}
           shortcut={modeShortcutLabel}
           open={activeConfigPicker === "mode" ? false : undefined}
         >
@@ -133,23 +157,29 @@ function V4ComposerModeSwitchImpl({
               data-composer-collapse-priority="1"
               aria-label={intl.formatMessage({ id: "chat.toolbar.mode.label" })}
               className={cn(
-                "group/mode h-7 gap-1 rounded-lg px-2 text-ui-base data-[composer-compact=true]:w-7 data-[composer-compact=true]:px-0",
+                "group/mode h-7 gap-1.5 rounded-full border border-border/70 bg-surface/80 px-2.5 text-ui-sm hover:bg-surface-hover data-[composer-compact=true]:w-7 data-[composer-compact=true]:px-0",
                 modeTriggerColor(selected.id),
               )}
             >
-              <Icon className="size-4" />
-              <span className="inline group-data-[composer-compact=true]/mode:hidden">
-                {/* Plan 菜单重写时普通 span 丢失了旧 ConfigSelect 的翻滚；复用同一动画组件恢复。 */}
+              <Icon className="size-3.5 shrink-0" />
+              <span className="inline font-medium group-data-[composer-compact=true]/mode:hidden">
                 <RollingToolbarLabel label={label(selected)} />
               </span>
-              <ChevronDownIcon className="size-3.5 group-data-[composer-compact=true]/mode:hidden" />
+              <span
+                className="hidden rounded px-1 py-px font-mono text-ui-2xs font-medium @md/composer:inline group-data-[composer-compact=true]/mode:hidden"
+                style={{ color: selectedMeta.accentVar }}
+              >
+                {selectedMeta.badge}
+              </span>
+              <ChevronDownIcon className="size-3.5 opacity-75 group-data-[composer-compact=true]/mode:hidden" />
             </Button>
           </DropdownMenuTrigger>
         </ControlHintTooltip>
         <DropdownMenuContent
           side="top"
-          sideOffset={4}
-          className="w-64"
+          align="start"
+          sideOffset={6}
+          className="w-[336px] max-w-[calc(100vw-24px)] rounded-2xl p-1.5"
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             if (!useConfirmDialogStore.getState().pendingRequest && !isCoarseTouchDevice())
@@ -158,26 +188,47 @@ function V4ComposerModeSwitchImpl({
                 ?.focus();
           }}
         >
+          {/* 顶栏：沙箱与执行权限说明 + 快捷键徽标 */}
+          <div className="flex items-center justify-between px-2.5 py-1.5">
+            <span className="inline-flex items-center gap-1.5 text-ui-xs font-semibold text-foreground">
+              <LockIcon className="size-3.5 text-zk-emerald" />
+              <span>沙箱与执行权限</span>
+            </span>
+            {modeShortcutLabel ? (
+              <span className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-ui-2xs text-foreground-subtlest">
+                {modeShortcutLabel}
+              </span>
+            ) : null}
+          </div>
+
           <DropdownMenuCheckboxItem
             checked={draftConfig?.planEnabled ?? false}
             onCheckedChange={(checked) => onSwitchMode(checked ? "plan" : "plan-off")}
             data-testid={testId(TID_CHAT_MODE_SELECT_ITEM, "plan")}
-            className="min-h-13 items-start gap-3 py-2"
+            className="min-h-13 items-start gap-3 rounded-xl py-2"
           >
-            <LightbulbIcon className="mt-0.5 size-4.5 shrink-0" />
-            <span className="flex min-w-0 flex-col gap-0.5">
-              <span>{planLabel}</span>
+            <LightbulbIcon className="mt-0.5 size-4 shrink-0 text-zk-indigo" />
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="flex items-center justify-between gap-2">
+                <span className="font-medium text-foreground">{planLabel}</span>
+                <span className="rounded bg-surface-hover px-1.5 py-0.5 font-mono text-ui-2xs font-medium text-zk-indigo">
+                  只读规划
+                </span>
+              </span>
               {planDescriptionId && (
-                <span className="text-ui-sm text-foreground-subtle">
+                <span className="text-ui-xs text-foreground-subtle">
                   {intl.formatMessage({ id: planDescriptionId })}
                 </span>
               )}
             </span>
           </DropdownMenuCheckboxItem>
-          <DropdownMenuSeparator />
+
+          <DropdownMenuSeparator className="my-1" />
+
           <DropdownMenuRadioGroup value={selected.id} onValueChange={requestSwitchMode}>
             {permissions.map((mode) => {
               const ModeIcon = resolveModeOptionIcon(mode.id);
+              const meta = getPermissionTierMeta(mode.id);
               const descriptionId = getModeOptionDescriptionMessageId(displayProvider, {
                 value: mode.id,
               });
@@ -186,23 +237,44 @@ function V4ComposerModeSwitchImpl({
                   key={mode.id}
                   value={mode.id}
                   data-testid={testId(TID_CHAT_MODE_SELECT_ITEM, mode.id)}
-                  className="min-h-13 items-start gap-3 py-2"
+                  className="min-h-13 items-start gap-3 rounded-xl py-2"
                 >
-                  <ModeIcon className="mt-0.5 size-4.5 shrink-0" />
-                  <span className="flex min-w-0 flex-col gap-0.5">
-                    <span>{label(mode)}</span>
-                    {descriptionId && (
-                      <span className="text-ui-sm text-foreground-subtle">
-                        {intl.formatMessage({ id: descriptionId })}
+                  <ModeIcon className="mt-0.5 size-4 shrink-0" style={{ color: meta.accentVar }} />
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="font-medium text-foreground">{label(mode)}</span>
+                      <span
+                        className="rounded bg-surface-hover px-1.5 py-0.5 font-mono text-ui-2xs font-medium"
+                        style={{ color: meta.accentVar }}
+                      >
+                        {meta.badge} · {meta.sandboxLabel}
                       </span>
-                    )}
+                    </span>
+                    <span className="text-ui-xs text-foreground-subtle">
+                      {descriptionId ? intl.formatMessage({ id: descriptionId }) : meta.summary}
+                    </span>
                   </span>
                 </DropdownMenuRadioItem>
               );
             })}
           </DropdownMenuRadioGroup>
+
+          <DropdownMenuSeparator className="my-1" />
+
+          <DropdownMenuItem
+            data-testid="zkalicode-open-sandbox-settings"
+            onSelect={openSandboxSettings}
+            className="flex items-center justify-between rounded-xl px-2.5 py-2 text-ui-xs text-foreground-subtle hover:text-foreground"
+          >
+            <span className="inline-flex items-center gap-2">
+              <Settings2Icon className="size-3.5" />
+              <span>权限预设与沙箱围栏设置</span>
+            </span>
+            <span className="font-mono text-ui-2xs text-foreground-subtlest">设置 →</span>
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+
       {draftConfig?.planEnabled && (
         <span data-testid="v4-composer-plan-marker" className="flex items-center gap-1">
           <span
@@ -219,10 +291,10 @@ function V4ComposerModeSwitchImpl({
               data-composer-collapse-priority="2"
               onClick={() => onSwitchMode("plan-off")}
               aria-label={intl.formatMessage({ id: "chat.plan.removeMarker" })}
-              className="group/plan h-7 gap-1 rounded-lg px-2 text-ui-base text-foreground-subtle hover:text-foreground-subtle data-[composer-compact=true]:w-7 data-[composer-compact=true]:px-0"
+              className="group/plan h-7 gap-1 rounded-full border border-zk-indigo/30 bg-zk-indigo/10 px-2.5 text-ui-xs font-medium text-zk-indigo data-[composer-compact=true]:w-7 data-[composer-compact=true]:px-0"
             >
-              <LightbulbIcon className="size-4 group-hover/plan:hidden group-focus-visible/plan:hidden" />
-              <XIcon className="hidden size-4 group-hover/plan:block group-focus-visible/plan:block" />
+              <LightbulbIcon className="size-3.5 group-hover/plan:hidden group-focus-visible/plan:hidden" />
+              <XIcon className="hidden size-3.5 group-hover/plan:block group-focus-visible/plan:block" />
               <span className="inline group-data-[composer-compact=true]/plan:hidden">
                 {intl.formatMessage({ id: "mode.plan" })}
               </span>
