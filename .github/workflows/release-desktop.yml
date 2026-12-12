@@ -101,7 +101,16 @@ jobs:
         run: pnpm run build:bootstrap
 
       - name: Bundle desktop installer (${{ matrix.os }}/${{ matrix.arch }})
+        if: matrix.os != 'win'
+        shell: bash
         run: pnpm run bundle:desktop -- --os ${{ matrix.os }} --arch ${{ matrix.arch }} --skip-prepare
+
+      - name: Bundle desktop installer (win/${{ matrix.arch }})
+        if: matrix.os == 'win'
+        shell: cmd
+        run: |
+          set "PSModulePath="
+          pnpm run bundle:desktop -- --os win --arch ${{ matrix.arch }} --skip-prepare
 
       - name: Stage release artifacts (Unix)
         if: matrix.os != 'win'
