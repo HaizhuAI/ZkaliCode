@@ -248,15 +248,15 @@ export function ChatPromptActionMenu({
           <Button
             type="button"
             variant="ghost"
-            size="icon-md"
-            className="gap-1 rounded-lg text-ui-base"
+            size="icon-sm"
+            className="size-7 gap-1 rounded-full border border-border/70 bg-surface/80 text-foreground-subtle hover:bg-surface-hover hover:text-foreground"
             onMouseDown={(event) => event.preventDefault()}
             aria-label={actionMenuTitle}
             data-testid={attachmentAction?.testId}
             disabled={disabled}
             title={disabledReason}
           >
-            <PlusIcon className="size-4" />
+            <PlusIcon className="size-3.5" />
             <span className="sr-only">{actionMenuTitle}</span>
           </Button>
         </PopoverTrigger>

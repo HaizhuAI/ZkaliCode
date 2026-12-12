@@ -58,10 +58,10 @@ export function OnboardingOccupationGrid({
             <span
               aria-hidden="true"
               className={cn(
-                "flex size-4 shrink-0 items-center justify-center rounded-full border",
+                "flex size-4 shrink-0 items-center justify-center rounded-full border transition-colors",
                 occupation === value
                   ? "border-primary bg-primary text-primary-foreground"
-                  : "border-border bg-transparent",
+                  : "border-foreground-subtlest/45 bg-transparent group-hover:border-foreground-subtlest/75",
               )}
             >
               {occupation === value ? <Check className="size-3" /> : null}

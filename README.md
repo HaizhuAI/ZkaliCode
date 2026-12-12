@@ -51,13 +51,19 @@ Prebuilt native installers are built automatically via [GitHub Actions](./.githu
 
 ## Interface Overview
 
-### 1. Adaptive Dark & Light Workspace with Unified Bottom Composer Capsules
+### 1. Adaptive Dark & Light Desktop Workbench with Unified Bottom Composer Capsules
 
-> Real-time `tok/s`, `TTFT`, cache-hit rate, and clickable token breakdown beneath every assistant turn; floating capsule composer placing the **5-tier permission capsule**, **model & custom provider capsule**, and **standalone progressive thinking effort capsule** right where input focus lives; persistent 3-pill telemetry dock underneath; one-click adaptive theme switching in the sidebar footer.
+> Native Windows / macOS / Linux desktop client featuring a concentric capsule composer (`26px` outer / `22px` inner shell with `21px` optical padding), 4 cybersecurity quick-start chips, a unified bottom row housing the **5-tier permission capsule**, **model & custom provider capsule**, and **standalone progressive thinking effort capsule**, plus one-click Light / Dark / System theme cycling in the sidebar footer.
 
-![ZkaliCode Dark Workspace](./docs/images/zkalicode-chat-dark.png)
+![ZkaliCode Desktop Workbench Dark](./docs/images/zkalicode-desktop-home-dark.png)
 
-![ZkaliCode Light Workspace](./docs/images/zkalicode-chat-light.png)
+![ZkaliCode Desktop Workbench Light](./docs/images/zkalicode-desktop-home-light.png)
+
+> During active engagements, every assistant turn displays real-time `tok/s`, `TTFT`, honest cache-hit precision, and a clickable token breakdown pill, paired with the centered 3-pill telemetry dock beneath the composer.
+
+![ZkaliCode Dark Session and Telemetry](./docs/images/zkalicode-chat-dark.png)
+
+![ZkaliCode Light Session and Telemetry](./docs/images/zkalicode-chat-light.png)
 
 ### 2. Bottom-Bar Model / Custom Provider & Progressive Thinking Effort Controls
 
@@ -67,7 +73,7 @@ Prebuilt native installers are built automatically via [GitHub Actions](./.githu
 
 ### 3. 5-Tier Execution Permission Picker & Settings Center
 
-> Press `Shift+Tab` or click the permission selector inside the composer to switch between read-only `Plan` mode and `Safe` / `Auto` / `Turbo` / `Full Access` without interrupting active sessions.
+> Press `Ctrl+Shift+M` or click the permission selector inside the composer to switch between read-only `Plan` mode and `Safe` / `Auto` / `Turbo` / `Full Access` without interrupting active sessions.
 
 ![ZkaliCode Permission Picker](./docs/images/zkalicode-permission-menu.png)
 

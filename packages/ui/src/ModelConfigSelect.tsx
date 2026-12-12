@@ -442,7 +442,7 @@ export const ModelConfigSelect = memo(function ModelConfigSelectComponent({
               aria-selected={itemSelected}
               aria-disabled={itemLocked || Boolean(pending)}
               className={cn(
-                "relative flex w-full min-h-8 items-center gap-2 rounded-md py-1.5 pl-2 pr-8 text-left text-ui-base outline-none hover:bg-menu-hover focus-visible:bg-menu-hover disabled:pointer-events-none",
+                "relative flex w-full min-h-8.5 items-center gap-2 rounded-lg py-1.5 pl-2.5 pr-8 text-left text-ui-base outline-none hover:bg-menu-hover focus-visible:bg-menu-hover disabled:pointer-events-none",
                 itemLocked && "cursor-not-allowed text-foreground-subtlest",
               )}
               onClick={() => {
@@ -773,7 +773,7 @@ export const ModelConfigSelect = memo(function ModelConfigSelectComponent({
           className={cn(
             composerOptions
               ? // 外层滚动会带走供应商和 Effort；只让 Models 列表收缩，且排除窗口拖拽命中。
-                "w-72 max-h-(--radix-popover-content-available-height) gap-0 rounded-lg border-popover-border bg-menu p-1 text-foreground overflow-y-hidden [app-region:no-drag] [&>*:not([data-composer-model-list]):not([data-composer-provider-list])]:shrink-0"
+                "w-76 max-h-(--radix-popover-content-available-height) gap-0 rounded-2xl border border-border/80 bg-menu p-1.5 text-foreground shadow-xl overflow-y-hidden [app-region:no-drag] [&>*:not([data-composer-model-list]):not([data-composer-provider-list])]:shrink-0"
               : shouldShowProviderLevel
                 ? "w-max min-w-48 max-w-[calc(100vw-2rem)]"
                 : "w-48 max-h-72 overflow-y-auto",

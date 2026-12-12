@@ -101,7 +101,7 @@ export const ZKALI_SANDBOX_PROFILES: ReadonlyArray<{
 }> = [
   {
     id: "read-only",
-    title: "只读沙箱（Read-Only）",
+    title: "只读沙箱",
     badge: "严格只读",
     description: "默认开启 Plan 只读规划叠加 Safe 安全审批，仅做信息收集、漏洞代码审计与风险分析。",
     recommendedMode: "build",
@@ -109,7 +109,7 @@ export const ZKALI_SANDBOX_PROFILES: ReadonlyArray<{
   },
   {
     id: "workspace-write",
-    title: "工作区围栏（Workspace-Write）",
+    title: "工作区围栏",
     badge: "默认推荐",
     description: "限定自动操作在当前项目工作区内，启用高危删除/破坏命令不可绕过确认与 WebFetch 内网 SSRF 拦截。",
     recommendedMode: "guarded",
@@ -117,7 +117,7 @@ export const ZKALI_SANDBOX_PROFILES: ReadonlyArray<{
   },
   {
     id: "full-access",
-    title: "完全访问（Full-Access / 靶场模式）",
+    title: "完全访问",
     badge: "高权限",
     description: "面向隔离 Docker 靶场或专用攻防主机，全自动驱动 12 支网安子代理与 MCP 武器库连续作战。",
     recommendedMode: "yolo",

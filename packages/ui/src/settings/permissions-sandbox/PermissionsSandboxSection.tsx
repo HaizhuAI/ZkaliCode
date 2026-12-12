@@ -49,9 +49,11 @@ function renderTierIcon(id: string) {
 export const PermissionsSandboxSection = memo(function PermissionsSandboxSection({
   zcodeInteractionBehavior = "queue",
   onZCodeInteractionBehaviorChange,
+  modeShortcutLabel = "Ctrl+Shift+M",
 }: {
   zcodeInteractionBehavior?: ZCodeInteractionBehavior;
   onZCodeInteractionBehaviorChange?: (value: ZCodeInteractionBehavior) => void;
+  modeShortcutLabel?: string;
 }) {
   const [settings, setSettings] = useState<ZkaliSandboxSettings>(() => loadZkaliSandboxSettings());
 
@@ -107,8 +109,8 @@ export const PermissionsSandboxSection = memo(function PermissionsSandboxSection
               一键匹配新会话的沙箱隔离级别与默认权限策略，对话期间随时可在输入框左下角即时切换。
             </p>
           </div>
-          <span className="rounded-md border border-border bg-background px-2 py-0.5 font-mono text-ui-2xs text-foreground-subtle">
-            快捷键 Shift+Tab 循环切换
+          <span className="shrink-0 whitespace-nowrap rounded-md border border-border bg-background px-2 py-0.5 font-mono text-ui-2xs text-foreground-subtle">
+            快捷键 {modeShortcutLabel || "Ctrl+Shift+M"} 循环切换
           </span>
         </div>
 
@@ -130,13 +132,13 @@ export const PermissionsSandboxSection = memo(function PermissionsSandboxSection
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-ui-sm font-semibold text-foreground">
+                    <span className="min-w-0 truncate text-ui-sm font-semibold text-foreground">
                       {profile.title}
                     </span>
                     {active ? (
                       <CheckCircle2 className="size-4 shrink-0 text-zk-emerald" />
                     ) : (
-                      <span className="rounded-md bg-surface-hover px-1.5 py-0.5 text-ui-2xs text-foreground-subtle">
+                      <span className="shrink-0 whitespace-nowrap rounded-full bg-surface-hover px-2 py-0.5 text-ui-2xs font-medium text-foreground-subtle">
                         {profile.badge}
                       </span>
                     )}

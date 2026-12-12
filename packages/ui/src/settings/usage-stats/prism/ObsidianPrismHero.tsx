@@ -218,18 +218,18 @@ export const ObsidianPrismHero = memo(function ObsidianPrismHero({
         src={prismDarkUrl}
         alt=""
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 hidden size-full object-cover object-right opacity-30 select-none dark:block"
+        className="pointer-events-none absolute inset-0 hidden size-full object-cover object-right opacity-28 select-none dark:block"
       />
       <img
         src={prismLightUrl}
         alt=""
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 block size-full object-cover object-right opacity-25 select-none dark:hidden"
+        className="pointer-events-none absolute inset-0 block size-full object-cover object-right opacity-22 select-none dark:hidden"
       />
-      {/* 左侧高斯护眼梯度遮罩，保障文字高对比度 */}
+      {/* 左侧护眼梯度遮罩，暗黑/浅色均保持克制中性通透，保障文字高对比度 */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-gradient-to-r from-surface via-surface/88 to-surface/55"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-r from-background/95 via-background/84 to-background/48"
       />
 
       <div className="relative z-10 flex flex-col gap-5">

@@ -36,6 +36,10 @@ export const ObsidianPrismDashboard = memo(function ObsidianPrismDashboard({
 }) {
   const { intl, locale } = useZCodeIntl();
   const active = snapshot ?? lifetimeSnapshot;
+  // 首次启动且尚未打开工作区会话时，后端尚未建立活跃 Agent 客户端会返回 `no_active_workspace`；
+  // 此时属于正常的空态未初始化，不应向用户展示红色错误告警条。
+  const visibleError =
+    error && !error.toLowerCase().includes("no_active_workspace") ? error : null;
 
   const handleExportJson = useCallback(() => {
     if (!active) return;
@@ -73,7 +77,7 @@ export const ObsidianPrismDashboard = memo(function ObsidianPrismDashboard({
         onExportJson={handleExportJson}
       />
 
-      {error ? <UsageStatsErrorNotice error={error} /> : null}
+      {visibleError ? <UsageStatsErrorNotice error={visibleError} /> : null}
 
       {active ? (
         <>

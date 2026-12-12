@@ -421,8 +421,8 @@ export function ChatPromptEditor({
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
         className={cn(
-          "relative flex flex-col gap-3 overflow-hidden rounded-[26px] border border-input-border bg-input px-4 py-3 shadow-(--shadow-composer-soft) transition-[border-color,background-color,box-shadow] duration-150 hover:border-input-border-hover focus-within:!border-input-border-focused focus-within:bg-input-focused",
-          isInline && "flex-row flex-wrap items-end gap-2 rounded-2xl p-2",
+          "relative flex flex-col gap-3.5 overflow-hidden rounded-[22px] border border-input-border bg-input px-5 pt-4 pb-3 shadow-(--shadow-composer-soft) transition-[border-color,background-color,box-shadow] duration-150 hover:border-input-border-hover focus-within:!border-input-border-focused focus-within:bg-input-focused",
+          isInline && "flex-row flex-wrap items-end gap-2 rounded-2xl px-2.5 py-2",
           (isWorkspaceFileDropActive || isExternalFileDropActive) &&
             "border-brand bg-input-focused ring-1 ring-brand/30",
           shellClassName,
@@ -453,10 +453,10 @@ export function ChatPromptEditor({
         )}
         <div
           ref={toolbarRef}
-          className={cn("group/toolbar flex items-end gap-3", isInline && "shrink-0 gap-1.5")}
+          className={cn("group/toolbar flex items-center gap-2.5 pt-0.5", isInline && "shrink-0 gap-1.5 pt-0")}
         >
           <div className="flex min-w-0 flex-1 items-center" data-composer-leading-actions>
-            <div className="flex shrink-0 items-center gap-1" data-composer-leading-content>
+            <div className="flex shrink-0 items-center gap-1.5" data-composer-leading-content>
               {isInline ? null : actionMenuNode}
               {/* Bugfix：权限/模式选择曾作为 leadingActions 先于动作菜单渲染，导致常驻顺序与产品规范相反。 */}
               {leadingActions}

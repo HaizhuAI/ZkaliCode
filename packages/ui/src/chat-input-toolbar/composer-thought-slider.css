@@ -317,32 +317,32 @@
     inset 0 0 0 0.5px rgba(192, 132, 252, 0.28);
 }
 
-/* Light theme WCAG AA calibrated tier progression */
+/* Light theme WCAG AA calibrated tier progression (restrained translucent tint on daylight surfaces) */
 :root:not(.dark) .zk-thought-capsule[data-effort-tier="low"] {
-  border-color: rgba(11, 122, 94, 0.34);
-  background-color: rgba(11, 122, 94, 0.08);
+  border-color: rgba(11, 122, 94, 0.28);
+  background-color: rgba(11, 122, 94, 0.05);
   color: #0b7a5e;
 }
 
 :root:not(.dark) .zk-thought-capsule[data-effort-tier="medium"] {
-  border-color: rgba(3, 105, 161, 0.36);
-  background-color: rgba(3, 105, 161, 0.08);
+  border-color: rgba(3, 105, 161, 0.28);
+  background-color: rgba(3, 105, 161, 0.05);
   color: #0369a1;
-  box-shadow: 0 0 8px -4px rgba(3, 105, 161, 0.25);
+  box-shadow: 0 1px 4px -2px rgba(3, 105, 161, 0.16);
 }
 
 :root:not(.dark) .zk-thought-capsule[data-effort-tier="high"] {
-  border-color: rgba(79, 70, 229, 0.42);
-  background-color: rgba(79, 70, 229, 0.09);
-  color: #4f46e5;
-  box-shadow: 0 0 10px -4px rgba(79, 70, 229, 0.3);
+  border-color: rgba(79, 70, 229, 0.3);
+  background-color: rgba(79, 70, 229, 0.055);
+  color: #4338ca;
+  box-shadow: 0 1px 6px -3px rgba(79, 70, 229, 0.2);
 }
 
 :root:not(.dark) .zk-thought-capsule[data-effort-tier="max"] {
-  border-color: rgba(124, 58, 237, 0.48);
-  background-color: rgba(124, 58, 237, 0.11);
+  border-color: rgba(124, 58, 237, 0.38);
+  background-color: rgba(124, 58, 237, 0.075);
   color: #6d28d9;
-  box-shadow: 0 0 12px -4px rgba(124, 58, 237, 0.34);
+  box-shadow: 0 2px 10px -4px rgba(124, 58, 237, 0.26);
 }
 
 /* 4-bar escalating crystal energy meter inside capsule & dropdown items */

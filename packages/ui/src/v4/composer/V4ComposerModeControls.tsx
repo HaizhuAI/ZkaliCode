@@ -166,7 +166,7 @@ function V4ComposerModeSwitchImpl({
                 <RollingToolbarLabel label={label(selected)} />
               </span>
               <span
-                className="hidden rounded px-1 py-px font-mono text-ui-2xs font-medium @md/composer:inline group-data-[composer-compact=true]/mode:hidden"
+                className="hidden rounded-full bg-background/75 px-1.5 py-px font-mono text-ui-2xs font-medium @md/composer:inline group-data-[composer-compact=true]/mode:hidden"
                 style={{ color: selectedMeta.accentVar }}
               >
                 {selectedMeta.badge}
@@ -178,8 +178,8 @@ function V4ComposerModeSwitchImpl({
         <DropdownMenuContent
           side="top"
           align="start"
-          sideOffset={6}
-          className="w-[336px] max-w-[calc(100vw-24px)] rounded-2xl p-1.5"
+          sideOffset={8}
+          className="w-[344px] max-w-[calc(100vw-24px)] rounded-2xl border border-border/80 p-1.5 shadow-xl"
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             if (!useConfirmDialogStore.getState().pendingRequest && !isCoarseTouchDevice())
@@ -211,7 +211,7 @@ function V4ComposerModeSwitchImpl({
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="flex items-center justify-between gap-2">
                 <span className="font-medium text-foreground">{planLabel}</span>
-                <span className="rounded bg-surface-hover px-1.5 py-0.5 font-mono text-ui-2xs font-medium text-zk-indigo">
+                <span className="rounded-full border border-border/60 bg-surface px-2 py-0.5 font-mono text-ui-2xs font-medium text-zk-indigo">
                   只读规划
                 </span>
               </span>
@@ -244,7 +244,7 @@ function V4ComposerModeSwitchImpl({
                     <span className="flex items-center justify-between gap-2">
                       <span className="font-medium text-foreground">{label(mode)}</span>
                       <span
-                        className="rounded bg-surface-hover px-1.5 py-0.5 font-mono text-ui-2xs font-medium"
+                        className="rounded-full border border-border/60 bg-surface px-2 py-0.5 font-mono text-ui-2xs font-medium"
                         style={{ color: meta.accentVar }}
                       >
                         {meta.badge} · {meta.sandboxLabel}

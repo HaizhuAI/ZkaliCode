@@ -53,11 +53,17 @@
 
 ### 1. 明暗自适应桌面工作台与底部统一三胶囊交互
 
-> 每轮回复下方实时呈现 `tok/s`、`TTFT`、诚实缓存命中率与可点击的 Token 详情胶囊；悬浮胶囊输入框底行统一集成 **5 级执行权限胶囊**、**模型与自定义供应商胶囊** 与 **独立渐进思考档位胶囊**，正下方常驻三段遥测停靠条；侧栏底栏支持浅色 / 深色 / 跟随系统一键切换。
+> 原生 Windows / macOS / Linux 桌面客户端采用同心双层圆角胶囊输入框（外层 `26px` / 内层 `22px`、`21px` 光学留白）、4 项网络安全快捷起始芯片、底部一站式 **5 级执行权限胶囊** / **模型与自定义供应商胶囊** / **独立渐进思考档位胶囊**，侧栏底栏支持浅色 / 深色 / 跟随系统一键切换。
 
-![ZkaliCode 深色工作台](./docs/images/zkalicode-chat-dark.png)
+![ZkaliCode 桌面工作台深色模式](./docs/images/zkalicode-desktop-home-dark.png)
 
-![ZkaliCode 浅色工作台](./docs/images/zkalicode-chat-light.png)
+![ZkaliCode 桌面工作台浅色模式](./docs/images/zkalicode-desktop-home-light.png)
+
+> 会话进行中，每轮回复下方实时呈现 `tok/s`、`TTFT`、诚实缓存命中率与可点击的 Token 详情胶囊，输入框正下方常驻三段遥测停靠条。
+
+![ZkaliCode 深色会话与遥测](./docs/images/zkalicode-chat-dark.png)
+
+![ZkaliCode 浅色会话与遥测](./docs/images/zkalicode-chat-light.png)
 
 ### 2. 底部模型/自定义供应商切换与渐进式思考档位控制
 
@@ -67,7 +73,7 @@
 
 ### 3. 5 级执行权限与沙箱选择器及设置中心
 
-> 通过输入框权限胶囊或快捷键 `Shift+Tab`，可在会话中即时切换 `Plan` 只读规划与 `Safe` / `Auto` / `Turbo` / `Full Access` 执行模式。
+> 通过输入框权限胶囊或快捷键 `Ctrl+Shift+M`，可在会话中即时切换 `Plan` 只读规划与 `Safe` / `Auto` / `Turbo` / `Full Access` 执行模式。
 
 ![ZkaliCode 权限选择器](./docs/images/zkalicode-permission-menu.png)
 

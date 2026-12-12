@@ -6625,7 +6625,7 @@ export function SessionPane({
           独立展示时抵消队列衔接输入框的负边距，不改变原命令或数据归属。 */}
       {blockingInteractionId && queueNode ? <div className="pb-7">{queueNode}</div> : null}
       {composerNode}
-      {!isFloatingPresentation && !blockingInteractionId && composerNode ? (
+      {!isDraft && !isFloatingPresentation && !blockingInteractionId && composerNode ? (
         <ComposerTelemetryDock
           rows={snapshot?.rows.window ?? EMPTY_CONVERSATION_ROWS}
           snapshot={snapshot}

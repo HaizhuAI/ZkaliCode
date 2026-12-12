@@ -3009,7 +3009,8 @@ function ConversationComposerImpl({
         data-highspeed-entrance={highspeedCard ? highspeedEntrance : undefined}
         className={cn(
           "chat-composer-input-surface relative w-full",
-          contextHeader && "rounded-2xl bg-surface shadow-xl/5",
+          contextHeader &&
+            "rounded-[26px] border border-border/75 bg-surface/75 p-1 shadow-[0_8px_30px_-14px_rgba(0,0,0,0.12)] dark:shadow-[0_12px_36px_-14px_rgba(0,0,0,0.5)]",
           highspeedCard && "highspeed-composer-surface",
           highspeedPresented && "highspeed-placeholder-presented",
         )}
@@ -3022,8 +3023,8 @@ function ConversationComposerImpl({
           />
         ) : null}
         {contextHeader ? (
-          // 旧 ChatViewComposer contextHeaderContent 同款包装（workspace 菜单 + Git 分支）。
-          <div className="relative z-10 p-1.5 flex min-w-0 flex-wrap items-center gap-0">
+          // 外壳采用同心双层圆角结构（外层 26px / 内层 22px），项目入口与输入框占位文本左缘光学对齐。
+          <div className="relative z-10 flex min-w-0 flex-wrap items-center gap-0.5 px-3 pt-1.5 pb-1.5">
             <ComposerSubmissionPendingContext.Provider value={updateTargetSelectionPending}>
               {contextHeader}
             </ComposerSubmissionPendingContext.Provider>

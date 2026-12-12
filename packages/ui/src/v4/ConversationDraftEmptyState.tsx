@@ -89,7 +89,8 @@ export function ConversationDraftEmptyState({
   className?: string;
   compactForRemoteControl?: boolean;
 }) {
-  const { intl } = useZCodeIntl();
+  const { intl, locale } = useZCodeIntl();
+  const isZhLocale = locale.toLowerCase().startsWith("zh");
   const isOfficeMode = useIsOfficeMode();
   const [greetingDate, setGreetingDate] = useState(() => new Date());
   const greetingContainerRef = useRef<HTMLParagraphElement | null>(null);
@@ -171,17 +172,17 @@ export function ConversationDraftEmptyState({
   return (
     <div
       className={cn(
-        "relative mb-8 flex w-full max-w-2xl flex-col items-center justify-center gap-4 text-foreground sm:mb-7",
+        "relative mb-6 flex w-full max-w-2xl flex-col items-center justify-center gap-3.5 text-foreground",
         className,
       )}
     >
       <div
         className={cn(
-          "relative flex size-14 items-center justify-center overflow-hidden rounded-2xl",
-          "border border-border bg-surface text-foreground shadow-sm",
+          "relative flex size-12 items-center justify-center overflow-hidden rounded-2xl",
+          "border border-border/80 bg-surface/90 text-foreground shadow-xs",
         )}
       >
-        <ZkaliCodeLogo size={32} />
+        <ZkaliCodeLogo size={26} />
       </div>
       <div className="flex flex-col items-center gap-1.5">
         <p
@@ -204,8 +205,10 @@ export function ConversationDraftEmptyState({
           </span>
           <span>{greeting}</span>
         </p>
-        <p className="px-4 text-center text-ui-base text-foreground-subtle">
-          ZkaliCode 自主网安智能体 · 12 专家子智能体 · 10 项 MCP 武器 · 本地零账号运行
+        <p className="px-4 text-center text-ui-sm text-foreground-subtle">
+          {isZhLocale
+            ? "企业级网络安全多智能体工作台 · 12 支专家代理协同"
+            : "Enterprise Cybersecurity Multi-Agent Workbench · 12 Specialist Agents"}
         </p>
       </div>
     </div>

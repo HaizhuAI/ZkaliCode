@@ -155,17 +155,19 @@ export const WorkspaceSidebarFooter = memo(function WorkspaceSidebarFooterCompon
               data-testid={TID_LOGIN_TRIGGER}
               aria-label="ZkaliCode Local"
             >
-              <span className="relative flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-foreground">
-                <ZkaliCodeLogo size={18} />
+              <span className="relative flex size-7.5 shrink-0 items-center justify-center rounded-lg border border-border/80 bg-surface text-foreground">
+                <ZkaliCodeLogo size={16} />
                 <span
                   aria-hidden="true"
-                  className="absolute right-0.5 bottom-0.5 size-2 rounded-full bg-zk-emerald ring-2 ring-surface"
+                  className="absolute right-0.5 bottom-0.5 size-1.5 rounded-full bg-zk-emerald ring-2 ring-surface"
                 />
               </span>
               <div className="min-w-0 flex-1 overflow-hidden text-left leading-tight">
-                <div className="truncate text-ui-base font-semibold text-foreground">ZkaliCode</div>
+                <div className="truncate text-ui-base font-semibold tracking-tight text-foreground">
+                  ZkaliCode
+                </div>
                 <div className="truncate text-ui-xs text-foreground-subtlest">
-                  企业安全智能体工作台
+                  安全智能体工作台
                 </div>
               </div>
             </Button>
@@ -298,7 +300,8 @@ export const WorkspaceSidebarFooter = memo(function WorkspaceSidebarFooterCompon
             <Button
               type="button"
               variant="ghost"
-              size="icon-lg"
+              size="icon-sm"
+              className="size-7 rounded-lg"
               data-testid="zkalicode-theme-cycle-trigger"
               aria-label={themeCycleTooltip}
               onClick={() => onThemeChange(nextThemeMode)}
@@ -306,20 +309,6 @@ export const WorkspaceSidebarFooter = memo(function WorkspaceSidebarFooterCompon
               <ThemeIcon className="size-4 text-foreground-subtle" />
             </Button>
           </ControlHintTooltip>
-          {usageButtonClick ? (
-            <ControlHintTooltip title="Token 数据大屏">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-lg"
-                data-testid="zkalicode-telemetry-dashboard-trigger"
-                aria-label="Token 数据大屏"
-                onClick={usageButtonClick}
-              >
-                <BarChart3 className="size-4 text-zk-cyan" />
-              </Button>
-            </ControlHintTooltip>
-          ) : null}
           {isDesktop && workspacePath ? (
             <WorkspaceWebRemoteControlTrigger
               workspacePath={workspacePath}
@@ -333,13 +322,14 @@ export const WorkspaceSidebarFooter = memo(function WorkspaceSidebarFooterCompon
             <Button
               type="button"
               variant="ghost"
-              size="icon-lg"
+              size="icon-sm"
+              className="size-7 rounded-lg"
               data-testid={TID_TASK_SETTINGS_BUTTON}
               aria-label={settingsButtonLabel}
               disabled={!onSettingsButtonClick}
               onClick={onSettingsButtonClick}
             >
-              <Settings className="size-4" />
+              <Settings className="size-4 text-foreground-subtle" />
             </Button>
           </ControlHintTooltip>
         </div>
