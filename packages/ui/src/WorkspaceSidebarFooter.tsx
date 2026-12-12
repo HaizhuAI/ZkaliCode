@@ -165,7 +165,7 @@ export const WorkspaceSidebarFooter = memo(function WorkspaceSidebarFooterCompon
               <div className="min-w-0 flex-1 overflow-hidden text-left leading-tight">
                 <div className="truncate text-ui-base font-semibold text-foreground">ZkaliCode</div>
                 <div className="truncate text-ui-xs text-foreground-subtlest">
-                  自主网安工作台 · Local
+                  企业安全智能体工作台
                 </div>
               </div>
             </Button>
@@ -179,10 +179,10 @@ export const WorkspaceSidebarFooter = memo(function WorkspaceSidebarFooterCompon
               <ShieldCheck className="size-4 shrink-0 text-zk-emerald" />
               <div className="min-w-0 flex-1">
                 <div className="truncate text-ui-base font-medium text-foreground">
-                  ZkaliCode Autonomous
+                  ZkaliCode Enterprise
                 </div>
                 <div className="truncate text-ui-xs text-foreground-subtlest">
-                  12 专家代理 · 零云端账号依赖
+                  12 支安全专家代理 · 本地部署
                 </div>
               </div>
             </div>

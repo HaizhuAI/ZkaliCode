@@ -430,8 +430,8 @@ export const featureSuggestedPrompts: FeatureRecommendedPrompt[] = [
       en: "Launch multi-agent parallel security assessment workflow",
     },
     prompt: {
-      cn: "/secflow [目标地址或当前代码仓库] —— 基于 ZCode v4 Dynamic Workflows 编排「攻击面/密钥普查 → 多路子智能体并行深度验证 → 误报剔除与 CVSS v3.1 总报告」多阶段自动化安全评估。",
-      en: "/secflow [target URL or current repo] — Orchestrate a multi-stage ZCode v4 Dynamic Workflow: initial recon/secret mapping → parallel specialist verification → deduplicated CVSS v3.1 assessment report.",
+      cn: "/secflow [目标地址或当前代码仓库] —— 编排「攻击面/密钥普查 → 多路安全专家代理并行深度验证 → 误报剔除与 CVSS v3.1 总报告」多阶段自动化安全评估流水线。",
+      en: "/secflow [target URL or current repo] — Orchestrate a multi-stage security assessment workflow: attack surface & secret mapping → parallel specialist verification → deduplicated CVSS v3.1 report.",
     },
   },
   {

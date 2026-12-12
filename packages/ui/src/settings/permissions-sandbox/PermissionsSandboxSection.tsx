@@ -167,7 +167,7 @@ export const PermissionsSandboxSection = memo(function PermissionsSandboxSection
               <span>默认执行权限等级（Execution Permission Mode）</span>
             </h3>
             <p className="mt-0.5 text-ui-xs text-foreground-subtle">
-              底层直连 ZCode v4 内核 PermissionService，真实控制文件读写、终端命令与高危操作审批边界。
+              细粒度控制智能体的文件读写、终端命令执行与高危操作审批边界。
             </p>
           </div>
         </div>
@@ -289,7 +289,7 @@ export const PermissionsSandboxSection = memo(function PermissionsSandboxSection
               <span>内核内置安全护栏（Guarded Rules & Egress Protection）</span>
             </h3>
             <p className="mt-0.5 text-ui-xs text-foreground-subtle">
-              以下安全护栏由 `apps/zcode-cli` PermissionService 与 Guarded 引擎硬编码执行，无法被普通项目放行规则或 PreToolUse Hook 静默绕过。
+              以下安全护栏由执行引擎底层强制拦截，无法被工作区放行规则或前置 Hook 静默绕过。
             </p>
           </div>
         </div>

@@ -1,7 +1,7 @@
 ---
 version: "alpha"
-name: "ZkaliCode — ChatGPT Windows Fluent × Obsidian Prism"
-description: "Autonomous cybersecurity team AI agent IDE combining ChatGPT Windows minimalist spatial restraint with DSH-grade per-turn telemetry and Obsidian Prism optical data visualization."
+name: "ZkaliCode — Fluent Graphite & Optical Telemetry Design System"
+description: "Enterprise autonomous cybersecurity agent desktop IDE and CLI design system unifying calm neutral spatial architecture, real-time turn telemetry, and optical analytics surfaces."
 colors:
   canvasDark: "#212121"
   sidebarDark: "#171717"
@@ -111,15 +111,15 @@ components:
 
 ## Overview
 
-ZkaliCode is an autonomous cybersecurity team AI agent desktop IDE and CLI built on the ZCode v4 Agent engine and the `zkali` v2.0.0 security arsenal (12 specialist subagents, 10 zero-dependency MCP weapons, War Room UI panel, Allin Gateway, and OpenCodeZen local pool), with all upstream ZCode cloud account, login wall, entitlement, and marketing subsystems removed.
+ZkaliCode is an enterprise autonomous cybersecurity agent desktop IDE and CLI integrating multi-agent orchestration, 12 specialist security agents, 10 zero-dependency MCP tools, a live War Room topology panel, multi-provider gateway routing, and local-first telemetry storage.
 
-Its visual direction merges three coherent references:
+Its visual architecture rests on five coherent pillars:
 
-1. **ChatGPT Latest Windows Desktop Client (Adaptive Light / Dark / System)**: Calm neutral graphite dark (`#212121` canvas / `#171717` sidebar / `#2F2F2F` elevated capsule composer and right-aligned user bubbles) and crisp daylight (`#FFFFFF` / `#F9F9F9` / `#F4F4F4`), defaulting to `system` (`prefers-color-scheme`) with reactive `resolvedTheme`, live Windows 11 native titlebar overlay sync, and 1-click sidebar theme cycling.
-2. **Minimalist Big-Tech Geometric Line-Art Brand Identity**: Single-stroke continuous hexagonal `< Z >` monoline emblem (`ZkaliCodeLogo` vector component + paired high-contrast Dark/Light master marks iterated with NanoBanana 3) combining left/right code brackets (`< >`) and a crisp central `Z` diagonal with exact 180-degree rotational symmetry and theme-adaptive `currentColor` stroke rendering from `16px` to `512px`.
-3. **5-Tier Sandbox & Execution Permission Governance**: Real engine-backed execution tiers directly selectable from the floating composer toolbar (`Shift+Tab` or menu) and configurable as session defaults in Settings -> **权限与沙箱**: orthogonal `Plan` read-only toggle paired with `Safe (build)` -> `Auto (edit)` -> `Turbo (guarded)` -> `Full Access (yolo)`, plus 3 sandbox boundary presets (`Read-Only Audit` / `Workspace Write` / `Full Host Access`) and built-in Guarded dangerous-command interception.
-4. **DSH (DeepSeek Harness) Conversation Telemetry**: Crisp `tabular-nums` per-turn metrics (`tok/s`, `TTFT`, honest cache-hit percentage, token breakdown popover, 4-segment sqrt-scaled latency bar) and a centered 3-pill bottom Status Dock directly below the composer (`ActivityPill`, `UsagePill`, `ContextMeter`).
-5. **Obsidian Prism Optical Data Screen**: Smoked-obsidian glass surfaces, animated shallow-water context and cache-efficiency vials with dual-theme `currentColor` glass rims, dual-axis token velocity and cache-hit charts, and 12-week luminous activity heatmaps inside the dedicated Token & Security Operations Analytics Dashboard.
+1. **Neutral Spatial Restraint (Adaptive Light / Dark / System)**: Calm obsidian graphite dark (`#212121` canvas / `#171717` sidebar / `#2F2F2F` elevated capsule composer and right-aligned user bubbles) and crisp daylight (`#FFFFFF` / `#F9F9F9` / `#F4F4F4`), defaulting to `system` (`prefers-color-scheme`) with reactive `resolvedTheme`, live Windows 11 native titlebar overlay sync, and 1-click sidebar theme cycling.
+2. **Minimalist Geometric Line-Art Brand Identity**: Single-stroke continuous hexagonal `< Z >` monoline emblem (`ZkaliCodeLogo` vector component + paired Dark/Light master icons) combining left/right code brackets (`< >`) and a crisp central `Z` diagonal with exact 180-degree rotational symmetry and theme-adaptive `currentColor` rendering across `16px`–`512px`.
+3. **5-Tier Sandbox & Execution Permission Governance**: Engine-enforced execution tiers selectable directly from the floating composer toolbar (`Shift+Tab`) and configurable as defaults in Settings -> **Permissions & Sandbox**: orthogonal `Plan` read-only toggle paired with `Safe (build)` -> `Auto (edit)` -> `Turbo (guarded)` -> `Full Access (yolo)`, 3 sandbox boundary presets, and built-in dangerous-command and SSRF egress protection.
+4. **Per-Turn Conversation Telemetry**: Crisp `tabular-nums` turn metrics (`tok/s`, `TTFT`, honest cache-hit percentage, token breakdown popover, 4-segment sqrt-scaled latency bar) and a centered 3-pill bottom Status Dock directly below the composer (`ActivityPill`, `UsagePill`, `ContextMeter`).
+5. **Optical Analytics Data Screen**: Smoked-obsidian glass surfaces, animated shallow-water context and cache-efficiency vials with dual-theme `currentColor` glass rims, dual-axis token velocity and cache-hit charts, and 52-week luminous activity heatmaps inside the Token & Security Operations Analytics Dashboard.
 
 ## Colors
 
@@ -179,8 +179,8 @@ Its visual direction merges three coherent references:
 
 ## Do's and Don'ts
 
-- **Do** boot directly into the live autonomous workspace without any login gate or cloud account requirement.
-- **Do** compute `tok/s` from true decode duration (`outputTokens / ((completedAt - firstTokenAt) / 1000)`) and hydrate historical turn metrics from SQLite `turn_usage`/`model_usage` on cold reload.
-- **Do** preserve every ZCode v4 Agent capability, all 12 `zkali-*` specialist subagents, 10 MCP tools, War Room UI plugin, Allin Gateway, and OpenCodeZen pool.
-- **Don't** render ZCode OAuth screens, Coding Plan quota cards, Rewards popups, marketing banners, or remote ARMS telemetry.
-- **Don't** place decorative non-interactive chips or eyebrow kickers above section headings, or nest bordered cards inside bordered cards.
+- **Do** boot directly into the local workspace with zero external account dependency.
+- **Do** compute `tok/s` from true decode duration (`outputTokens / ((completedAt - firstTokenAt) / 1000)`) and hydrate historical turn metrics from local SQLite on cold reload.
+- **Do** enforce permission boundaries cleanly across `Plan`, `Safe`, `Auto`, `Turbo`, and `Full Access` tiers with explicit confirmation for destructive actions.
+- **Don't** surface promotional banners, external telemetry trackers, or decorative non-interactive chips above section headings.
+- **Don't** nest bordered cards inside bordered cards or compromise contrast below WCAG AA in either light or dark theme.

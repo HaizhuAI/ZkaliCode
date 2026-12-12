@@ -1,19 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <style>
-    .zk-bg { fill: #ffffff; }
-    .zk-stroke { stroke: #111111; }
-    @media (prefers-color-scheme: dark) {
-      .zk-bg { fill: #141414; }
-      .zk-stroke { stroke: #ffffff; }
-    }
-  </style>
-  <rect class="zk-bg" width="64" height="64" rx="14" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
   <path
-    class="zk-stroke"
-    d="M16.75 48.89 L7 32 L19.5 10.35 L44.5 10.35 L19.5 53.65 L44.5 53.65 L57 32 L47.25 15.11"
-    stroke-width="4.5"
+    d="M 8.83 22.98 L 4.8 16 L 10.4 6.3 L 21.6 6.3 L 10.4 25.7 L 21.6 25.7 L 27.2 16 L 23.17 9.02"
+    stroke="currentColor"
+    stroke-width="2.35"
     stroke-linecap="butt"
     stroke-linejoin="miter"
-    stroke-miterlimit="3"
+    stroke-miterlimit="4"
   />
 </svg>

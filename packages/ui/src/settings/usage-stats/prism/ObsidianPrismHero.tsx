@@ -242,7 +242,7 @@ export const ObsidianPrismHero = memo(function ObsidianPrismHero({
                 ZkaliCode Token 与网安作战数据大屏
               </h1>
               <p className="text-ui-xs text-foreground-subtle">
-                本地 SQLite 实时遥测 · 无云端账号上传 · 覆盖全部 12 支网安子代理与 MCP 工具链
+                本地持久化实时遥测 · 覆盖全部 12 支安全专家代理与 MCP 工具链
               </p>
             </div>
           </div>

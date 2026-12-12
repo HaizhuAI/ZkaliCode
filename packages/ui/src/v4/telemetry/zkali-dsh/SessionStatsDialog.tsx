@@ -49,7 +49,7 @@ export const SessionStatsDialog = memo(function SessionStatsDialog({
           <div className="space-y-1">
             <DialogTitle className="flex items-center gap-2 text-ui-lg font-semibold text-foreground">
               <Gauge className="size-4 text-zk-cyan" />
-              <span>会话逐轮遥测分析（DSH Statistics）</span>
+              <span>会话逐轮遥测分析</span>
             </DialogTitle>
             <DialogDescription className="text-ui-sm text-foreground-subtle">
               共 {telemetry.turnsCount} 轮 · {telemetry.stepsCount} 次模型请求 ·{" "}
