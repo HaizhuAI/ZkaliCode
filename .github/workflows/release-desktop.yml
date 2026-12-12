@@ -33,7 +33,7 @@ jobs:
       matrix:
         include:
           - label: Windows (x64)
-            runner: windows-latest
+            runner: windows-2022
             os: win
             arch: x64
             artifact: desktop-win-x64
@@ -82,8 +82,20 @@ jobs:
       - name: Verify Node.js runtime
         run: pnpm run ci:assert-node
 
-      - name: Install workspace dependencies
-        run: pnpm install --frozen-lockfile
+      - name: Install workspace dependencies (Unix)
+        if: matrix.os != 'win'
+        shell: bash
+        run: |
+          pnpm install --frozen-lockfile --child-concurrency=1 || pnpm install --frozen-lockfile --child-concurrency=1
+
+      - name: Install workspace dependencies (Windows)
+        if: matrix.os == 'win'
+        shell: pwsh
+        run: |
+          pnpm install --frozen-lockfile --child-concurrency=1
+          if ($LASTEXITCODE -ne 0) {
+            pnpm install --frozen-lockfile --child-concurrency=1
+          }
 
       - name: Build workspace packages
         run: pnpm run build:bootstrap
