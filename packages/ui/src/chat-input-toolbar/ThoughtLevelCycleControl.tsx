@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type RefObject,
+} from "react";
 import { type ZCodeConfigOption, type ZCodeProvider } from "@zcode/shared";
 import {
   TID_CHAT_THOUGHT_LEVEL_SELECT_ITEM,
@@ -16,12 +23,53 @@ import {
   shouldRestoreChatInputFocusAfterPickerClose,
 } from "@/lib/pickerFocus.js";
 import {
+  computeThoughtEffortEnergy,
+  computeThoughtEntryEnergy,
   getThoughtLevelLabel,
-  isNoThoughtLevel,
+  type ThoughtEffortEnergyMetrics,
 } from "@/chat-input-toolbar/thoughtLevelOptions.js";
 import { RollingToolbarLabel } from "@/chat-input-toolbar/RollingToolbarLabel.js";
+import "@/chat-input-toolbar/composer-thought-slider.css";
 
 type ThoughtLevelInteractionMode = "select" | "cycle";
+
+const BAR_HEIGHTS_PX = [4, 7, 10, 12] as const;
+
+function ProgressiveEffortBars({
+  metrics,
+  className,
+}: {
+  metrics: ThoughtEffortEnergyMetrics;
+  className?: string;
+}) {
+  return (
+    <span
+      aria-hidden="true"
+      data-effort-tier={metrics.tier}
+      data-effort-bars={metrics.activeBars}
+      className={cn("zk-thought-bars", className)}
+      style={
+        {
+          "--zk-effort-sweep-duration": `${metrics.shimmerDurationSec || 2.8}s`,
+        } as CSSProperties
+      }
+    >
+      {BAR_HEIGHTS_PX.map((heightPx, index) => (
+        <span
+          key={heightPx}
+          className="zk-thought-bar"
+          data-lit={index < metrics.activeBars ? "true" : "false"}
+          style={
+            {
+              height: `${heightPx}px`,
+              "--zk-bar-index": index,
+            } as CSSProperties
+          }
+        />
+      ))}
+    </span>
+  );
+}
 
 export function ThoughtLevelCycleControl({
   disabled,
@@ -143,15 +191,15 @@ export function ThoughtLevelCycleControl({
     };
   }, [currentLabel, labelVisibilityClassName]);
 
-  // 配置顺序不再经过名称排序，关闭项可能位于任意位置；只计算当前项之前的非关闭项。
-  // 未选／失效及关闭值始终为零进度，不能把缺失选择投影成首档。
-  const thinkingEntries = entries.filter((entry) => !isNoThoughtLevel(entry));
-  const activeDotCount =
-    !currentValueIsValid || !currentEntry || isNoThoughtLevel(currentEntry)
-      ? 0
-      : thinkingEntries.indexOf(currentEntry) + 1;
-  const dotCount = Math.max(1, thinkingEntries.length);
-  const progressPercent = (activeDotCount / dotCount) * 100;
+  const effortMetrics = computeThoughtEffortEnergy({
+    levels: entries,
+    currentValue: currentValueIsValid ? String(option.currentValue) : "",
+  });
+
+  const capsuleVars = {
+    "--zk-effort-energy": String(effortMetrics.energy),
+    "--zk-effort-sweep-duration": `${effortMetrics.shimmerDurationSec || 3.6}s`,
+  } as CSSProperties;
 
   if (option.type !== "select" || entries.length === 0 || !currentEntry) {
     return null;
@@ -195,33 +243,18 @@ export function ThoughtLevelCycleControl({
 
   const triggerContent = (
     <>
-      <BrainIcon
+      <BrainIcon className="pointer-events-none size-3.5 shrink-0 text-current" />
+      <ProgressiveEffortBars
+        metrics={effortMetrics}
         className={cn(
-          "pointer-events-none size-4 text-current",
-          // "inline-flex @lg/composer:hidden",
+          composerCollapsePriority !== undefined &&
+            "group-data-[composer-compact=icon]/thought:hidden",
         )}
       />
       <span
-        className={cn(
-          "relative w-1 self-stretch overflow-hidden rounded-full bg-current/10",
-          composerCollapsePriority !== undefined
-            ? "hidden group-data-[composer-compact=true]/thought:inline-flex"
-            : "hidden @sm/composer:inline-flex @xl/composer:hidden",
-        )}
-        aria-hidden="true"
-      >
-        <span
-          className={cn(
-            "absolute bottom-0 left-0 w-full rounded-full bg-success transition-[height] duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]",
-            progressPercent > 0 ? "min-h-1" : undefined,
-          )}
-          style={{ height: `${progressPercent}%` }}
-        />
-      </span>
-      <span
         ref={labelRef}
         className={cn(
-          "min-w-0 whitespace-nowrap",
+          "min-w-0 whitespace-nowrap font-medium",
           labelVisibilityClassName,
           composerCollapsePriority !== undefined && "group-data-[composer-compact]/thought:hidden",
         )}
@@ -235,12 +268,15 @@ export function ThoughtLevelCycleControl({
     return (
       <ControlHintTooltip title={effectiveTooltipTitle} triggerRef={triggerRef}>
         <span
+          style={capsuleVars}
           className={cn(
-            "inline-flex h-7 items-center gap-1 rounded-lg px-1.5 py-1.5 text-ui-base text-foreground",
+            "zk-thought-capsule inline-flex h-7 items-center gap-1.5 rounded-full border border-border/70 bg-surface/80 px-2.5 text-ui-sm text-foreground",
             composerTriggerClassName,
             triggerClassName,
           )}
           aria-label={currentLabel}
+          data-effort-tier={effortMetrics.tier}
+          data-effort-active={effortMetrics.isActive ? "true" : "false"}
           data-thought-level-fixed="true"
           data-composer-thought-control={composerCollapsePriority !== undefined || undefined}
           data-composer-collapse-priority={composerCollapsePriority}
@@ -277,10 +313,11 @@ export function ThoughtLevelCycleControl({
           <SelectTrigger
             variant="ghost"
             size="default"
+            style={capsuleVars}
             indicator={
               <ChevronDownIcon
                 className={cn(
-                  "pointer-events-none size-3.5 text-foreground-subtle",
+                  "pointer-events-none size-3.5 opacity-75",
                   indicatorClassName,
                   composerCollapsePriority !== undefined &&
                     "group-data-[composer-compact]/thought:hidden",
@@ -288,11 +325,13 @@ export function ThoughtLevelCycleControl({
               />
             }
             className={cn(
-              "gap-1 rounded-lg px-1.5 py-1.5 text-ui-base",
+              "zk-thought-capsule h-7 gap-1.5 rounded-full border border-border/70 bg-surface/80 px-2.5 py-0 text-ui-sm hover:bg-surface-hover",
               composerTriggerClassName,
               triggerClassName,
             )}
             aria-label={currentLabel}
+            data-effort-tier={effortMetrics.tier}
+            data-effort-active={effortMetrics.isActive ? "true" : "false"}
             data-chat-toolbar-popover-trigger="true"
             data-composer-thought-control={composerCollapsePriority !== undefined || undefined}
             data-composer-collapse-priority={composerCollapsePriority}
@@ -304,9 +343,10 @@ export function ThoughtLevelCycleControl({
         <SelectContent
           position="popper"
           side="top"
-          align="start"
-          sideOffset={4}
+          align="end"
+          sideOffset={6}
           collisionPadding={8}
+          className="min-w-44 rounded-xl p-1.5"
           onCloseAutoFocus={(event) => {
             if (!restoreFocusSelector) {
               // Automations 没有聊天输入框可恢复；保留 Radix 默认行为，
@@ -325,36 +365,83 @@ export function ThoughtLevelCycleControl({
             input?.focus();
           }}
         >
-          {entries.map((entry) => (
-            <SelectItem
-              key={entry.value}
-              value={entry.value}
-              onClick={onCurrentValueCommit ? () => armCurrentValueCommit(entry.value) : undefined}
-              onPointerUp={
-                onCurrentValueCommit
-                  ? (event) => {
-                      if (event.button === 0 && event.pointerType === "mouse") {
-                        armCurrentValueCommit(entry.value);
-                      }
+          {/* 顶部渐进能量条指示当前所选档位（纯装饰层，不影响 role="option" 文本契约） */}
+          <div aria-hidden="true" className="mb-1.5 px-2 pt-1 pb-1.5 border-b border-border/50">
+            <div className="mb-1.5 flex items-center justify-between gap-2 text-ui-xs">
+              <span className="font-medium text-foreground-subtle">{tooltipTitle}</span>
+              {shortcutLabel ? (
+                <span className="rounded border border-border bg-surface px-1 py-px font-mono text-ui-2xs text-foreground-subtlest">
+                  {shortcutLabel}
+                </span>
+              ) : null}
+            </div>
+            <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-foreground/10">
+              <div
+                data-effort-tier={effortMetrics.tier}
+                data-max={effortMetrics.isMax ? "true" : "false"}
+                className="composer-thought-slider-fill absolute inset-y-0 left-0 rounded-full"
+                style={{ width: `${effortMetrics.isActive ? Math.max(12, effortMetrics.energy * 100) : 0}%` }}
+              >
+                {effortMetrics.isActive ? (
+                  <span
+                    className="composer-thought-sweep"
+                    style={
+                      {
+                        "--zk-effort-energy": String(effortMetrics.energy),
+                        "--zk-effort-sweep-duration": `${effortMetrics.shimmerDurationSec || 3.4}s`,
+                      } as CSSProperties
                     }
-                  : undefined
-              }
-              onKeyDown={
-                onCurrentValueCommit
-                  ? (event) => {
-                      if (event.key === "Enter" || event.key === " ") {
-                        armCurrentValueCommit(entry.value);
+                  />
+                ) : null}
+              </div>
+            </div>
+          </div>
+          {entries.map((entry) => {
+            const entryEnergy = computeThoughtEntryEnergy({
+              levels: entries,
+              entryValue: entry.value,
+            });
+            return (
+              <SelectItem
+                key={entry.value}
+                value={entry.value}
+                className="rounded-lg"
+                onClick={onCurrentValueCommit ? () => armCurrentValueCommit(entry.value) : undefined}
+                onPointerUp={
+                  onCurrentValueCommit
+                    ? (event) => {
+                        if (event.button === 0 && event.pointerType === "mouse") {
+                          armCurrentValueCommit(entry.value);
+                        }
                       }
-                    }
-                  : undefined
-              }
-              data-testid={testId(TID_CHAT_THOUGHT_LEVEL_SELECT_ITEM, entry.value)}
-            >
-              <span className="first-letter:uppercase">
-                {getThoughtLevelLabel(intl, provider, option, entry)}
-              </span>
-            </SelectItem>
-          ))}
+                    : undefined
+                }
+                onKeyDown={
+                  onCurrentValueCommit
+                    ? (event) => {
+                        if (event.key === "Enter" || event.key === " ") {
+                          armCurrentValueCommit(entry.value);
+                        }
+                      }
+                    : undefined
+                }
+                data-testid={testId(TID_CHAT_THOUGHT_LEVEL_SELECT_ITEM, entry.value)}
+              >
+                <span className="inline-flex items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    data-effort-tier={entryEnergy.tier}
+                    className="zk-effort-tier-text inline-flex items-center"
+                  >
+                    <ProgressiveEffortBars metrics={entryEnergy} />
+                  </span>
+                  <span className="first-letter:uppercase">
+                    {getThoughtLevelLabel(intl, provider, option, entry)}
+                  </span>
+                </span>
+              </SelectItem>
+            );
+          })}
         </SelectContent>
       </Select>
     );
@@ -371,12 +458,15 @@ export function ThoughtLevelCycleControl({
         variant="ghost"
         size="default"
         disabled={disabled}
+        style={capsuleVars}
+        data-effort-tier={effortMetrics.tier}
+        data-effort-active={effortMetrics.isActive ? "true" : "false"}
         data-chat-toolbar-popover-trigger="true"
         data-composer-thought-control={composerCollapsePriority !== undefined || undefined}
         data-composer-collapse-priority={composerCollapsePriority}
         data-testid={TID_CHAT_THOUGHT_LEVEL_SELECT_TRIGGER}
         className={cn(
-          "gap-1 rounded-lg px-1.5 py-1.5 text-ui-base",
+          "zk-thought-capsule h-7 gap-1.5 rounded-full border border-border/70 bg-surface/80 px-2.5 text-ui-sm hover:bg-surface-hover",
           composerTriggerClassName,
           triggerClassName,
         )}

@@ -43,18 +43,13 @@ export function fitComposerToolbar(root: HTMLElement, { iconOnly = false } = {})
     }
   }
   if (overflow() <= 0) return;
-  // 合并入口在最后一级仍保留绿条，不进入旧版独立 Think 的去绿条阶段。
-  if (root.querySelector("[data-composer-combined-model]")) {
-    root.dataset.composerModelIcon = "true";
-    return;
-  }
   if (root.querySelector(".composer-provider-prefix")) {
     root.dataset.composerProviderCompact = "true";
   }
   if (overflow() <= 0) return;
   const thought = root.querySelector<HTMLElement>("[data-composer-thought-control]");
   if (thought) thought.dataset.composerCompact = "icon";
-  // think 去掉绿条后重新测量；只差这点宽度时应保留完整模型名。
+  // 独立思考胶囊收起为纯图标后重新测量；仅差这段宽度时优先保留完整模型名。
   if (overflow() <= 0) return;
   root.dataset.composerModelIcon = "true";
 }

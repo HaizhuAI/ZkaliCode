@@ -44,6 +44,7 @@ import {
   ChevronDownIcon,
   LoaderCircle,
   PackageIcon,
+  SlidersHorizontalIcon,
   XIcon,
 } from "lucide-react";
 import {
@@ -631,12 +632,14 @@ export const ModelConfigSelect = memo(function ModelConfigSelectComponent({
       >
         {triggerIcon ?? <PackageIcon className="size-4" />}
       </span>
-      <span
-        data-composer-open-thought
-        className="hidden group-data-[composer-model-icon=true]/toolbar:inline-flex"
-      >
-        <ComposerThoughtIndicator options={composerOptions!} highspeed={highspeed} />
-      </span>
+      {!composerOptions!.hideTriggerThoughtIndicator ? (
+        <span
+          data-composer-open-thought
+          className="hidden group-data-[composer-model-icon=true]/toolbar:inline-flex"
+        >
+          <ComposerThoughtIndicator options={composerOptions!} highspeed={highspeed} />
+        </span>
+      ) : null}
     </>
   ) : (
     <>
@@ -654,7 +657,7 @@ export const ModelConfigSelect = memo(function ModelConfigSelectComponent({
           value={pending ? undefined : triggerLabelValue}
         />
       </span>
-      {composerOptions && hasSelectedModel ? (
+      {composerOptions && hasSelectedModel && !composerOptions.hideTriggerThoughtIndicator ? (
         <ComposerThoughtIndicator options={composerOptions} highspeed={highspeed} />
       ) : null}
       {triggerBadge}
@@ -835,7 +838,25 @@ export const ModelConfigSelect = memo(function ModelConfigSelectComponent({
                       onManageModels?.();
                     }}
                   >
+                    <SlidersHorizontalIcon className="size-3.5 text-foreground-subtle" />
                     {manageModelsLabel}
+                  </Button>
+                ) : null
+              }
+              manageModelsFooter={
+                showManageModelsAction && manageModelsLabel ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="w-full min-h-8 justify-start gap-2 rounded-md px-2 text-ui-sm text-foreground-subtle hover:text-foreground"
+                    data-testid="composer-manage-custom-models"
+                    onClick={() => {
+                      handlePopoverOpenChange(false);
+                      onManageModels?.();
+                    }}
+                  >
+                    <SlidersHorizontalIcon className="size-3.5 shrink-0" />
+                    <span className="truncate">{manageModelsLabel}</span>
                   </Button>
                 ) : null
               }

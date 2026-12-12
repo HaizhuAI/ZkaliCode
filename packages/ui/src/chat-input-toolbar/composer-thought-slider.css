@@ -1,7 +1,16 @@
+/* ============================================================================
+ * ZkaliCode Progressive Thinking Effort Engine (Obsidian-Prism × Claude/Codex)
+ * Continuous escalating optical energy from Off -> Low -> Medium -> High -> Max
+ * ============================================================================ */
+
 .composer-thought-slider {
-  /* 参考图中的白色滑块在两套主题下保持一致，轨道与档位圆点继续使用语义主题色。 */
+  /* 滑块圆钮在深浅主题下均保持高辨识度纯白，附细微立体投影。 */
   --composer-thought-slider-thumb: var(--color-white);
   --composer-thought-max-accent: var(--color-blue-500);
+  --zk-effort-energy: 0;
+  --zk-effort-sweep-duration: 3.4s;
+  --zk-star-opacity: 0;
+  --zk-effort-glow: rgba(129, 140, 248, 0.35);
 }
 
 .composer-thought-slider[data-disabled="true"] {
@@ -13,40 +22,103 @@
   outline-offset: 2px;
 }
 
-/* 拖拽也是离散档位切换，禁用过渡会造成跳动；保留与点击一致的短过渡。 */
+/* 轨道外光晕随思考深度递增（Off 无光晕 -> Low 柔和青绿 -> Medium 青靛 -> High 靛紫 -> Max 棱镜星辉）。 */
+.composer-thought-track-shell {
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.22);
+  transition: box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.composer-thought-slider[data-effort-tier="low"] .composer-thought-track-shell {
+  box-shadow:
+    inset 0 1px 2px rgba(0, 0, 0, 0.18),
+    0 0 8px -2px rgba(16, 163, 127, 0.28);
+}
+
+.composer-thought-slider[data-effort-tier="medium"] .composer-thought-track-shell {
+  box-shadow:
+    inset 0 1px 2px rgba(0, 0, 0, 0.2),
+    0 0 11px -2px rgba(56, 189, 248, 0.36);
+}
+
+.composer-thought-slider[data-effort-tier="high"] .composer-thought-track-shell {
+  box-shadow:
+    inset 0 1px 2px rgba(0, 0, 0, 0.22),
+    0 0 14px -2px rgba(129, 140, 248, 0.48);
+}
+
+.composer-thought-slider[data-effort-tier="max"] .composer-thought-track-shell {
+  box-shadow:
+    inset 0 1px 2px rgba(0, 0, 0, 0.22),
+    0 0 18px -2px rgba(168, 85, 247, 0.58);
+}
+
+:root:not(.dark) .composer-thought-track-shell {
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.12);
+}
+
+:root:not(.dark) .composer-thought-slider[data-effort-tier="max"] .composer-thought-track-shell {
+  box-shadow:
+    inset 0 1px 2px rgba(15, 23, 42, 0.12),
+    0 0 14px -3px rgba(124, 58, 237, 0.42);
+}
+
+/* 拖拽也是离散档位切换，保留与点击一致的顺滑阻尼过渡。 */
 .composer-thought-slider-thumb {
   background: var(--composer-thought-slider-thumb);
-  transition: left 120ms ease-out;
+  box-shadow:
+    0 1px 4px rgba(0, 0, 0, 0.32),
+    0 0 0 0.5px rgba(0, 0, 0, 0.08);
+  transition:
+    left 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.composer-thought-slider[data-effort-tier="max"] .composer-thought-slider-thumb {
+  box-shadow:
+    0 1px 6px rgba(139, 92, 246, 0.45),
+    0 0 0 1px rgba(255, 255, 255, 0.85);
 }
 
 .composer-thought-slider-fill {
-  background: var(--color-success);
-  transition: width 120ms ease-out;
+  background: linear-gradient(90deg, #10a37f 0%, #38bdf8 100%);
+  transition: width 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* 普通档和入口竖条共用 Highspeed 蓝色，避免渐变退场后回到普通模型的绿色。 */
+/* 渐进式多档光学色谱（Off -> Low 翡翠青 -> Medium 青靛 -> High 靛紫 -> Max 棱镜全谱）。 */
+.composer-thought-slider-fill[data-effort-tier="low"] {
+  background: linear-gradient(90deg, #0d8a6b 0%, #10a37f 55%, #22c5a6 100%);
+}
+
+.composer-thought-slider-fill[data-effort-tier="medium"] {
+  background: linear-gradient(90deg, #10a37f 0%, #38bdf8 62%, #60a5fa 100%);
+}
+
+.composer-thought-slider-fill[data-effort-tier="high"] {
+  background: linear-gradient(90deg, #0ea5e9 0%, #6366f1 56%, #a855f7 100%);
+}
+
+.composer-thought-slider-fill[data-effort-tier="max"] {
+  background: linear-gradient(90deg, #10a37f 0%, #38bdf8 34%, #818cf8 68%, #c084fc 100%);
+}
+
+/* 普通档和入口竖条共用 Highspeed 蓝色，避免渐变退场后回到普通模型的色谱。 */
 .composer-thought-slider-fill[data-highspeed="true"],
 [data-highspeed="true"] > .composer-thought-meter-fill {
   background: var(--color-blue-500);
 }
 
 .composer-thought-slider-fill::before {
-  /* 纯色与渐变背景无法直接插值；常驻渐变层用透明度过渡，反向调档也不会瞬切。 */
+  /* 常驻高能色谱覆层，借助透明度平滑过渡，反向降档同样柔和不瞬切。 */
   content: "";
   position: absolute;
   inset: 0;
   border-radius: inherit;
   opacity: 0;
-  transition: opacity 200ms ease-out;
-  /* 沿较短色相路径经过青色，保留高饱和度，避免中段发灰。 */
-  background: linear-gradient(
-    270deg in oklch shorter hue,
-    var(--composer-thought-max-accent) 0%,
-    var(--color-success) 100%
-  );
+  transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  background: linear-gradient(90deg, #10a37f 0%, #38bdf8 30%, #818cf8 66%, #c084fc 100%);
 }
 
-/* 仅 GLM Highspeed 使用蓝→紫；OKLab 直接插值，避免原绿色起点带来青色过渡。 */
+/* 仅 GLM Highspeed 使用蓝->紫；OKLab 直接插值，避免绿色起点带来青色过渡。 */
 .composer-thought-slider-fill[data-highspeed="true"]::before {
   background: linear-gradient(
     90deg in oklab,
@@ -59,28 +131,87 @@
   opacity: 1;
 }
 
+/* 渐进流光扫射层：从 Low 起温和滑过，随思考档位升高提速增亮（Obsidian-Prism ces-sweep 力学）。 */
+.composer-thought-sweep {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    104deg,
+    transparent 16%,
+    rgba(255, 255, 255, 0.34) 50%,
+    transparent 84%
+  );
+  opacity: calc(0.22 + var(--zk-effort-energy, 0) * 0.68);
+  transform: translate3d(100%, 0, 0);
+  animation: zk-effort-sweep var(--zk-effort-sweep-duration, 3.4s) linear infinite;
+}
+
+.composer-thought-slider[data-effort-tier="off"] .composer-thought-sweep,
+.composer-thought-slider[data-effort-tier="off"] .composer-thought-bubble {
+  animation-play-state: paused;
+}
+
+@keyframes zk-effort-sweep {
+  0% {
+    transform: translate3d(105%, 0, 0);
+  }
+  100% {
+    transform: translate3d(-105%, 0, 0);
+  }
+}
+
+.composer-thought-bubbles {
+  opacity: var(--zk-star-opacity, 0);
+  transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 .composer-thought-bubble {
   opacity: 0;
   animation: composer-thought-bubble-flow linear infinite;
 }
 
+.composer-thought-star-dot {
+  display: block;
+  border-radius: 9999px;
+  background: #f5f3ff;
+  box-shadow: 0 0 5px rgba(216, 180, 254, 0.92);
+}
+
 @keyframes composer-thought-bubble-flow {
   0% {
-    transform: translateX(104%);
+    transform: translate3d(104%, 0, 0);
     opacity: 0;
   }
-  15%,
-  80% {
-    opacity: 0.4;
+  14%,
+  82% {
+    opacity: var(--zk-star-b, 0.72);
   }
   100% {
-    transform: translateX(-4%);
+    transform: translate3d(-6%, 0, 0);
     opacity: 0;
   }
 }
 
+/* 档位切换时的微升光晕过渡（Obsidian-Prism ces-claude-rise 力学）。 */
+.zk-effort-value-rise {
+  display: inline-block;
+  animation: zk-effort-value-rise 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes zk-effort-value-rise {
+  0% {
+    transform: translate3d(0, 20%, 0) scale(0.97);
+    opacity: 0.25;
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+  }
+}
+
 .composer-thought-slider-stop {
-  /* 中性灰在绿底上不清楚；已填充档位沿用滑块白色，不随深色主题变黑。 */
+  /* 已填充档位沿用滑块白色，不随深色主题变黑。 */
   background: var(--color-foreground-subtlest);
   scale: 1;
   transition:
@@ -90,7 +221,7 @@
 
 .composer-thought-slider-stop[data-filled="true"] {
   background: var(--color-white);
-  opacity: 0.3;
+  opacity: 0.42;
 }
 
 .composer-thought-slider-stop[data-hovered="true"] {
@@ -98,19 +229,227 @@
   opacity: 1;
 }
 
+/* ============================================================================
+ * Bottom Composer Bar Standalone Thinking Effort Capsule (.zk-thought-capsule)
+ * Mirrors Codex & Claude Code bottom-bar capsules with escalating optical energy
+ * ============================================================================ */
+
+.zk-thought-capsule {
+  position: relative;
+  overflow: hidden;
+  transition:
+    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.zk-thought-capsule::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.16) 50%,
+    transparent 80%
+  );
+  transform: translate3d(-110%, 0, 0);
+}
+
+.zk-thought-capsule[data-effort-active="true"]::after {
+  opacity: calc(0.32 + var(--zk-effort-energy, 0) * 0.68);
+  animation: zk-capsule-sweep var(--zk-effort-sweep-duration, 3.6s) linear infinite;
+}
+
+:root:not(.dark) .zk-thought-capsule::after {
+  background: linear-gradient(
+    105deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.52) 50%,
+    transparent 80%
+  );
+}
+
+@keyframes zk-capsule-sweep {
+  0% {
+    transform: translate3d(-115%, 0, 0);
+  }
+  100% {
+    transform: translate3d(115%, 0, 0);
+  }
+}
+
+/* Dark theme tier progression */
+.zk-thought-capsule[data-effort-tier="off"] {
+  border-color: var(--color-border);
+  color: var(--color-foreground-subtle);
+}
+
+.zk-thought-capsule[data-effort-tier="low"] {
+  border-color: rgba(16, 163, 127, 0.36);
+  background-color: rgba(16, 163, 127, 0.1);
+  color: #34d399;
+}
+
+.zk-thought-capsule[data-effort-tier="medium"] {
+  border-color: rgba(56, 189, 248, 0.42);
+  background-color: rgba(56, 189, 248, 0.11);
+  color: #38bdf8;
+  box-shadow: 0 0 10px -4px rgba(56, 189, 248, 0.42);
+}
+
+.zk-thought-capsule[data-effort-tier="high"] {
+  border-color: rgba(129, 140, 248, 0.48);
+  background-color: rgba(129, 140, 248, 0.13);
+  color: #a5b4fc;
+  box-shadow: 0 0 13px -4px rgba(129, 140, 248, 0.52);
+}
+
+.zk-thought-capsule[data-effort-tier="max"] {
+  border-color: rgba(192, 132, 252, 0.58);
+  background-color: rgba(139, 92, 246, 0.16);
+  color: #e9d5ff;
+  box-shadow:
+    0 0 16px -4px rgba(168, 85, 247, 0.62),
+    inset 0 0 0 0.5px rgba(192, 132, 252, 0.28);
+}
+
+/* Light theme WCAG AA calibrated tier progression */
+:root:not(.dark) .zk-thought-capsule[data-effort-tier="low"] {
+  border-color: rgba(11, 122, 94, 0.34);
+  background-color: rgba(11, 122, 94, 0.08);
+  color: #0b7a5e;
+}
+
+:root:not(.dark) .zk-thought-capsule[data-effort-tier="medium"] {
+  border-color: rgba(3, 105, 161, 0.36);
+  background-color: rgba(3, 105, 161, 0.08);
+  color: #0369a1;
+  box-shadow: 0 0 8px -4px rgba(3, 105, 161, 0.25);
+}
+
+:root:not(.dark) .zk-thought-capsule[data-effort-tier="high"] {
+  border-color: rgba(79, 70, 229, 0.42);
+  background-color: rgba(79, 70, 229, 0.09);
+  color: #4f46e5;
+  box-shadow: 0 0 10px -4px rgba(79, 70, 229, 0.3);
+}
+
+:root:not(.dark) .zk-thought-capsule[data-effort-tier="max"] {
+  border-color: rgba(124, 58, 237, 0.48);
+  background-color: rgba(124, 58, 237, 0.11);
+  color: #6d28d9;
+  box-shadow: 0 0 12px -4px rgba(124, 58, 237, 0.34);
+}
+
+/* 4-bar escalating crystal energy meter inside capsule & dropdown items */
+.zk-thought-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 1.5px;
+  height: 12px;
+  flex-shrink: 0;
+}
+
+.zk-thought-bar {
+  width: 2.5px;
+  border-radius: 9999px;
+  background: currentColor;
+  opacity: 0.2;
+  transform-origin: bottom center;
+  transition:
+    opacity 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.zk-thought-bar[data-lit="true"] {
+  opacity: 0.96;
+}
+
+.zk-thought-bars[data-effort-tier="high"] .zk-thought-bar[data-lit="true"],
+.zk-thought-bars[data-effort-tier="max"] .zk-thought-bar[data-lit="true"] {
+  animation: zk-thought-bar-pulse var(--zk-effort-sweep-duration, 2.2s) ease-in-out infinite;
+  animation-delay: calc(var(--zk-bar-index, 0) * 140ms);
+}
+
+@keyframes zk-thought-bar-pulse {
+  0%,
+  100% {
+    opacity: 0.72;
+    transform: scaleY(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scaleY(1.06);
+  }
+}
+
+/* Tier accent text colors for slider readout */
+.zk-effort-tier-text[data-effort-tier="off"] {
+  color: var(--color-foreground-subtle);
+}
+
+.zk-effort-tier-text[data-effort-tier="low"] {
+  color: var(--zk-prism-emerald);
+}
+
+.zk-effort-tier-text[data-effort-tier="medium"] {
+  color: var(--zk-prism-cyan);
+}
+
+.zk-effort-tier-text[data-effort-tier="high"] {
+  color: var(--zk-prism-indigo);
+}
+
+.zk-effort-tier-text[data-effort-tier="max"] {
+  color: #c084fc;
+}
+
+:root:not(.dark) .zk-effort-tier-text[data-effort-tier="max"] {
+  color: #6d28d9;
+}
+
+/* Compact vertical meter fill also follows tier colors */
+.composer-thought-meter-fill[data-effort-tier="low"] {
+  background: var(--zk-prism-emerald);
+}
+
+.composer-thought-meter-fill[data-effort-tier="medium"] {
+  background: var(--zk-prism-cyan);
+}
+
+.composer-thought-meter-fill[data-effort-tier="high"] {
+  background: var(--zk-prism-indigo);
+}
+
+.composer-thought-meter-fill[data-effort-tier="max"] {
+  background: linear-gradient(180deg, #c084fc 0%, #818cf8 48%, #38bdf8 100%);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .composer-thought-bubbles {
+  .composer-thought-bubbles,
+  .composer-thought-sweep,
+  .zk-thought-capsule::after {
     display: none;
   }
 
-  .composer-thought-bubble {
+  .composer-thought-bubble,
+  .zk-effort-value-rise,
+  .zk-thought-bar {
     animation: none;
   }
 
+  .composer-thought-track-shell,
   .composer-thought-slider-stop,
   .composer-thought-slider-thumb,
   .composer-thought-slider-fill,
-  .composer-thought-slider-fill::before {
+  .composer-thought-slider-fill::before,
+  .composer-thought-bubbles,
+  .zk-thought-capsule,
+  .zk-thought-bar {
     transition: none;
   }
 }

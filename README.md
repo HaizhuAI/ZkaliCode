@@ -28,6 +28,7 @@
 
 Designed for high-trust, offline-capable environments, ZkaliCode boots directly into a unified multi-agent operations workbench with **zero mandatory cloud account dependencies**, pairing a calm adaptive desktop interface with fine-grained execution governance, real-time turn telemetry, and a native security toolset:
 
+- **Bottom-Bar Model, Custom Provider & Progressive Thinking Effort Capsules**: Codex/Claude-aligned floating composer footer housing the 5-tier permission capsule, searchable built-in & custom model selector (Allin Gateway, OpenCodeZen Pool, Ollama, OpenAI/Anthropic APIs, with 1-click custom model management), and a standalone **Progressive Thinking Effort Capsule** (`Ctrl+T`) whose 4-bar crystal meter, chromatic gradient, specular sweep velocity, and starfield density escalate smoothly from `Off` → `Low` → `Medium` → `High` → `Extra High / Max`.
 - **5-Tier Execution Permission & Sandbox Governance**: Orthogonal `Plan` (read-only analysis) combined with four progressive execution tiers (`Safe`, `Auto`, `Turbo`, `Full Access`), three workspace sandbox profiles, non-bypassable dangerous-command confirmation guardrails, and built-in SSRF egress protection.
 - **12 Specialist Security Agents & 10 Zero-Dependency MCP Tools**: Coordinated multi-agent workflows covering reconnaissance, Web/API security, binary analysis, reverse engineering, mobile security, cloud/Kubernetes posture, source-code auditing, red/blue operations, traffic analysis, and structured reporting.
 - **Per-Turn Performance Telemetry & Local Analytics Dashboard**: Real-time `tok/s` decode throughput, `TTFT`, honest Prompt cache-hit precision, 4-stage latency distribution (`TTFT / Decode / Tool / Other`), context-window fluid gauge, and a SQLite-backed optical analytics dashboard.
@@ -50,15 +51,21 @@ Prebuilt native installers are built automatically via [GitHub Actions](./.githu
 
 ## Interface Overview
 
-### 1. Adaptive Dark & Light Workspace with Inline Turn Telemetry
+### 1. Adaptive Dark & Light Workspace with Unified Bottom Composer Capsules
 
-> Real-time `tok/s`, `TTFT`, cache-hit rate, and clickable token breakdown beneath every assistant turn; 5-tier permission control inside the floating capsule composer; persistent 3-pill telemetry dock underneath; one-click adaptive theme switching in the sidebar footer.
+> Real-time `tok/s`, `TTFT`, cache-hit rate, and clickable token breakdown beneath every assistant turn; floating capsule composer placing the **5-tier permission capsule**, **model & custom provider capsule**, and **standalone progressive thinking effort capsule** right where input focus lives; persistent 3-pill telemetry dock underneath; one-click adaptive theme switching in the sidebar footer.
 
 ![ZkaliCode Dark Workspace](./docs/images/zkalicode-chat-dark.png)
 
 ![ZkaliCode Light Workspace](./docs/images/zkalicode-chat-light.png)
 
-### 2. 5-Tier Execution Permission Picker & Settings Center
+### 2. Bottom-Bar Model / Custom Provider & Progressive Thinking Effort Controls
+
+> Click the bottom-bar model capsule (`Ctrl+M`) to switch built-in or custom providers (Allin Gateway, OpenCodeZen, Anthropic, OpenAI/Codex, Ollama), search models, manage custom model configs in one click, or drag the **progressive optical effort slider**. Use the standalone effort capsule (`Ctrl+T`) beside it to step smoothly from `Off` through `Low`, `Medium`, `High`, and `Extra High / Max` with escalating 4-bar crystal meters, chromatic sweeps, and starfield particles.
+
+![ZkaliCode Model and Progressive Thinking Effort Controls](./docs/images/zkalicode-model-effort-menu.png)
+
+### 3. 5-Tier Execution Permission Picker & Settings Center
 
 > Press `Shift+Tab` or click the permission selector inside the composer to switch between read-only `Plan` mode and `Safe` / `Auto` / `Turbo` / `Full Access` without interrupting active sessions.
 
@@ -68,7 +75,7 @@ Prebuilt native installers are built automatically via [GitHub Actions](./.githu
 
 ![ZkaliCode Permissions and Sandbox Settings](./docs/images/zkalicode-permissions-settings.png)
 
-### 3. Single-Turn Telemetry Popover & Turn-by-Turn Session Statistics
+### 4. Single-Turn Telemetry Popover & Turn-by-Turn Session Statistics
 
 <details open>
 <summary><strong>Turn Telemetry Popover (4-stage latency distribution + exact Input / Cache Read / Reasoning breakdown)</strong></summary>
@@ -81,7 +88,7 @@ Prebuilt native installers are built automatically via [GitHub Actions](./.githu
 
 ![ZkaliCode Session Statistics](./docs/images/zkalicode-stats-modal.png)
 
-### 4. Local Token & Security Operations Analytics Dashboard
+### 5. Local Token & Security Operations Analytics Dashboard
 
 > Pure local SQLite telemetry rendered with zero external charting dependencies: animated shallow-water cache-efficiency vial, 2×2 KPI strip, dual-axis daily token velocity and cache-hit curve, 52-week activity heatmap, 24-hour operational pulse, model/gateway throughput matrix, and MCP tool telemetry in both dark and light themes.
 

@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { CircleXIcon, SearchIcon } from "lucide-react";
 import { Input } from "@/components/ui/input.js";
 import { Button } from "@/components/ui/button.js";
@@ -6,32 +6,15 @@ import { useZCodeIntl } from "@/i18n/IntlProvider.js";
 import { ScrollFadeViewport } from "@/components/ui/scroll-fade-viewport.js";
 import type { ComposerPlanGroup } from "@/lib/composerPlanGroups.js";
 import type { ModelSelectGroup } from "@/ModelConfigSelect.js";
-import { isNoThoughtLevel } from "@/chat-input-toolbar/thoughtLevelOptions.js";
+import {
+  computeThoughtEffortEnergy,
+  HIGHSPEED_STAR_PARTICLES,
+  isNoThoughtLevel,
+  THOUGHT_STAR_PARTICLES,
+} from "@/chat-input-toolbar/thoughtLevelOptions.js";
 import { ComposerEffortHeading } from "@/chat-input-toolbar/ComposerEffortHeading.js";
 import { ComposerProviderMenu } from "@/chat-input-toolbar/ComposerProviderMenu.js";
 import "@/chat-input-toolbar/composer-thought-slider.css";
-
-// 固定种子避免重渲染重新随机，让最高档气泡错峰流动而不影响模型选择状态。
-const EFFORT_BUBBLES = [
-  { top: 4, size: 2, duration: 2.6, delay: -0.4 },
-  { top: 14, size: 3, duration: 3.2, delay: -2.1 },
-  { top: 8, size: 4, duration: 2.8, delay: -1.1 },
-  { top: 18, size: 2, duration: 3.6, delay: -0.8 },
-  { top: 3, size: 3, duration: 3, delay: -2.5 },
-  { top: 12, size: 2, duration: 3.4, delay: -1.7 },
-  { top: 6, size: 3, duration: 3.1, delay: -0.9 },
-  { top: 17, size: 4, duration: 2.9, delay: -2.3 },
-  { top: 10, size: 2, duration: 3.5, delay: -0.2 },
-  { top: 2, size: 2, duration: 2.7, delay: -1.8 },
-  { top: 15, size: 3, duration: 3.3, delay: -1.2 },
-  { top: 7, size: 4, duration: 3.6, delay: -3.1 },
-];
-
-const HIGHSPEED_BUBBLES = Array.from({ length: 32 }, (_, index) => ({
-  ...EFFORT_BUBBLES[index % EFFORT_BUBBLES.length]!,
-  duration: (8 + (index % 5)) / 10,
-  delay: -index * 0.137,
-}));
 
 export interface ComposerModelOptions {
   providerMenu?: {
@@ -49,6 +32,8 @@ export interface ComposerModelOptions {
   levels: readonly { value: string; label: string }[];
   value: string;
   onValueChange: (value: string) => void;
+  /** When a dedicated standalone thinking-effort capsule is shown beside the model pill, hide duplicate text inside the model pill. */
+  hideTriggerThoughtIndicator?: boolean;
 }
 
 export function getComposerThoughtDisplay(options: ComposerModelOptions) {
@@ -58,7 +43,11 @@ export function getComposerThoughtDisplay(options: ComposerModelOptions) {
     current && !isNoThoughtLevel(current)
       ? ((thinking.findIndex((level) => level.value === current.value) + 1) / thinking.length) * 100
       : 0;
-  return { label: current?.label ?? "—", progress };
+  const energy = computeThoughtEffortEnergy({
+    levels: options.levels,
+    currentValue: options.value,
+  });
+  return { label: current?.label ?? "—", progress, energy };
 }
 
 export function isGlmHighspeedModel(name: string) {
@@ -73,7 +62,7 @@ export function ComposerThoughtIndicator({
   options: ComposerModelOptions;
   highspeed?: boolean;
 }) {
-  const { label, progress } = getComposerThoughtDisplay(options);
+  const { label, progress, energy } = getComposerThoughtDisplay(options);
   return (
     <>
       <span
@@ -86,10 +75,12 @@ export function ComposerThoughtIndicator({
         aria-hidden="true"
         data-testid="composer-thought-meter"
         data-highspeed={highspeed}
+        data-effort-tier={energy.tier}
         data-progress={progress}
         className="relative hidden h-4 w-1 shrink-0 overflow-hidden rounded-full bg-foreground/10 group-data-[composer-compact=true]/combined:block"
       >
         <span
+          data-effort-tier={energy.tier}
           className="composer-thought-meter-fill absolute bottom-0 left-0 w-full rounded-full bg-success"
           style={{ height: `${progress}%` }}
         />
@@ -105,6 +96,7 @@ export function ComposerModelMenu({
   renderItems,
   renderConnection,
   providerFooter,
+  manageModelsFooter,
   isItemLocked,
   onSelectModel,
 }: {
@@ -114,6 +106,7 @@ export function ComposerModelMenu({
   renderItems: (items: ModelSelectGroup["items"]) => ReactNode;
   renderConnection: (group: ModelSelectGroup) => ReactNode;
   providerFooter?: ReactNode;
+  manageModelsFooter?: ReactNode;
   isItemLocked: (value: string) => boolean;
   onSelectModel: (value: string) => void;
 }) {
@@ -143,7 +136,7 @@ export function ComposerModelMenu({
   const highspeed = isGlmHighspeedModel(modelName);
   const currentGroupSelected = group?.key === selected?.key && Boolean(selected);
   const currentIndex = options.levels.findIndex((level) => level.value === options.value);
-  const { label } = getComposerThoughtDisplay(options);
+  const { label, energy: rawEnergy } = getComposerThoughtDisplay(options);
   const catalogPending = groups.length === 0 && Boolean(normalizedValue);
   const showEffort = options.levels.length > 0 || catalogPending;
   const [hoveredStop, setHoveredStop] = useState<string | null>(null);
@@ -155,6 +148,15 @@ export function ComposerModelMenu({
       : 0;
   const sliderFilled =
     currentGroupSelected && currentIndex >= 0 && !isNoThoughtLevel(options.levels[currentIndex]!);
+  const effortEnergy = sliderFilled
+    ? rawEnergy
+    : computeThoughtEffortEnergy({ levels: options.levels, currentValue: "" });
+  const activeParticles = highspeed ? HIGHSPEED_STAR_PARTICLES : THOUGHT_STAR_PARTICLES;
+  const sliderVars = {
+    "--zk-effort-energy": String(effortEnergy.energy),
+    "--zk-effort-sweep-duration": `${effortEnergy.shimmerDurationSec || 3.6}s`,
+    "--zk-star-opacity": String(effortEnergy.starOpacity),
+  } as CSSProperties;
   const selectSliderValue = (index: number) => {
     const level = options.levels[index];
     if (!sliderDisabled && level && level.value !== options.value)
@@ -271,6 +273,7 @@ export function ComposerModelMenu({
                 <ComposerEffortHeading
                   label={options.effortLabel}
                   value={currentGroupSelected ? label : "—"}
+                  tier={effortEnergy.tier}
                 />
               </div>
             ) : (
@@ -279,10 +282,14 @@ export function ComposerModelMenu({
                   label={options.effortLabel}
                   value={currentGroupSelected ? label : "—"}
                   shortcut={options.effortShortcutLabel}
+                  tier={effortEnergy.tier}
                 />
                 <div
                   className="composer-thought-slider relative h-8 w-full rounded-full"
                   data-disabled={sliderDisabled}
+                  data-effort-tier={effortEnergy.tier}
+                  data-effort-energy={effortEnergy.energy}
+                  style={sliderVars}
                 >
                   <div
                     // 模型或档位目录变化时只重置视觉层，避免跨模型补间，同时保留 input 焦点。
@@ -297,12 +304,14 @@ export function ComposerModelMenu({
                     <div
                       data-testid="composer-thought-track"
                       data-progress={sliderFilled ? sliderProgress : 0}
-                      className="absolute inset-x-0 top-1 h-6 overflow-hidden rounded-full bg-foreground/10"
+                      data-effort-tier={effortEnergy.tier}
+                      className="composer-thought-track-shell absolute inset-x-0 top-1 h-6 overflow-hidden rounded-full bg-foreground/10"
                     >
-                      {/* 外层 border 会包住绿色填充；描边放到底层，让选中区域完全覆盖它。 */}
+                      {/* 外层 border 会包住填充；描边放到底层，让选中区域完全覆盖它。 */}
                       <div className="absolute inset-0 rounded-full border border-foreground/10" />
                       <div
                         className="composer-thought-slider-fill absolute inset-y-0 left-0 overflow-hidden rounded-full"
+                        data-effort-tier={effortEnergy.tier}
                         data-max={sliderFilled && currentIndex === options.levels.length - 1}
                         data-highspeed={highspeed && currentGroupSelected}
                         style={{
@@ -311,32 +320,44 @@ export function ComposerModelMenu({
                             : 0,
                         }}
                       >
-                        {sliderFilled &&
-                        currentIndex === options.levels.length - 1 &&
-                        !sliderDisabled ? (
-                          <div
-                            data-testid="composer-thought-bubbles"
-                            className="composer-thought-bubbles absolute inset-0"
-                          >
-                            {(highspeed ? HIGHSPEED_BUBBLES : EFFORT_BUBBLES).map(
-                              (bubble, index) => (
-                                <span
-                                  key={index}
-                                  className="composer-thought-bubble absolute inset-x-0"
-                                  style={{
-                                    top: bubble.top,
-                                    animationDuration: `${bubble.duration}s`,
-                                    animationDelay: `${bubble.delay}s`,
-                                  }}
-                                >
+                        {sliderFilled && !sliderDisabled && effortEnergy.isActive ? (
+                          <>
+                            <span aria-hidden="true" className="composer-thought-sweep" />
+                            <div
+                              data-testid="composer-thought-bubbles"
+                              className="composer-thought-bubbles absolute inset-0"
+                            >
+                              {activeParticles.map((particle) => {
+                                const durationSec = Number(
+                                  (
+                                    particle.durationBaseSec /
+                                    Math.max(0.35, effortEnergy.starSpeedFactor)
+                                  ).toFixed(2),
+                                );
+                                const delaySec = Number((-particle.phase * durationSec).toFixed(2));
+                                return (
                                   <span
-                                    className="block rounded-full bg-white"
-                                    style={{ width: bubble.size, height: bubble.size }}
-                                  />
-                                </span>
-                              ),
-                            )}
-                          </div>
+                                    key={particle.id}
+                                    className="composer-thought-bubble absolute inset-x-0"
+                                    style={
+                                      {
+                                        top: `${particle.topPct}%`,
+                                        marginTop: `${-particle.sizePx / 2}px`,
+                                        animationDuration: `${durationSec}s`,
+                                        animationDelay: `${delaySec}s`,
+                                        "--zk-star-b": String(particle.brightness),
+                                      } as CSSProperties
+                                    }
+                                  >
+                                    <span
+                                      className="composer-thought-star-dot"
+                                      style={{ width: particle.sizePx, height: particle.sizePx }}
+                                    />
+                                  </span>
+                                );
+                              })}
+                            </div>
+                          </>
                         ) : null}
                       </div>
                     </div>
@@ -426,6 +447,12 @@ export function ComposerModelMenu({
                 </div>
               </div>
             )}
+          </>
+        ) : null}
+        {manageModelsFooter ? (
+          <>
+            <div role="separator" className="-mx-1 my-1 h-px shrink-0 bg-border/50" />
+            <div className="shrink-0">{manageModelsFooter}</div>
           </>
         ) : null}
       </ComposerProviderMenu>

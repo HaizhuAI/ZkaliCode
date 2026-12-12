@@ -57,6 +57,7 @@ import {
   type ChatStartPlanBalanceConfig,
 } from "@/chat-input-toolbar/StartPlanContextBalance.js";
 import { ThoughtLevelCycleControl } from "@/chat-input-toolbar/ThoughtLevelCycleControl.js";
+import { ProviderLogo } from "@/settings/model-provider-section/ProviderLogo.js";
 import {
   getNextThoughtLevelValue,
   getThoughtLevelLabel,
@@ -1220,6 +1221,7 @@ function V4ComposerModelControlsImpl({
         })) ?? [],
       value: String(thoughtOption?.currentValue ?? ""),
       onValueChange: handleThoughtValueChange,
+      hideTriggerThoughtIndicator: Boolean(thoughtOption),
     }),
     [
       planGroups,
@@ -1237,6 +1239,15 @@ function V4ComposerModelControlsImpl({
       handleThoughtValueChange,
     ],
   );
+  const selectedModelLogo = useMemo(() => {
+    const matchedPlan =
+      planGroups.find((group) => group.key === selectedPlanKey) ??
+      modelSelectGroups.find((group) =>
+        group.items.some((item) => item.value === normalizedModelValue),
+      );
+    return matchedPlan?.logo;
+  }, [modelSelectGroups, normalizedModelValue, planGroups, selectedPlanKey]);
+
   const isModelOptionLocked = useCallback(() => false, []);
 
   // 键盘热键（旧 useToolbarShortcutBindings）：Ctrl+M 打开模型菜单、Ctrl+T 循环思考深度。
@@ -1348,7 +1359,7 @@ function V4ComposerModelControlsImpl({
           type="button"
           variant="ghost"
           size="sm"
-          className="h-7 px-2 text-ui-sm"
+          className="h-7 rounded-full border border-border/70 bg-surface/80 px-2.5 text-ui-sm hover:bg-surface-hover"
           data-testid="chat-model-select-trigger"
           onClick={handleOpenModelProviderSettings}
         >
@@ -1362,10 +1373,15 @@ function V4ComposerModelControlsImpl({
             sessionConfigPending,
           ])}
           modelGroups={modelSelectGroups}
-          contentAlign="center"
+          contentAlign="end"
           normalizedValue={normalizedModelValue}
           triggerLabel={
             sessionConfigPending && !effectiveConfig?.model ? "" : modelTriggerDisplay.modelLabel
+          }
+          triggerIcon={
+            selectedModelLogo ? (
+              <ProviderLogo logo={selectedModelLogo} className="size-3.5 shrink-0 rounded-sm" />
+            ) : undefined
           }
           composerOptions={composerOptions}
           showManageModelsAction={showManageModelsAction}
@@ -1395,10 +1411,10 @@ function V4ComposerModelControlsImpl({
           onOpenChange={handleModelPickerOpenChange}
           openRequestKey={modelMenuOpenRequestKey}
           labelVisibilityClassName="hidden @sm/composer:inline-flex"
-          indicatorClassName="block group-data-[composer-model-icon=true]/toolbar:hidden"
-          triggerLabelClassName="block min-w-0 text-left group-data-[composer-model-icon=true]/toolbar:hidden [&>span]:max-w-full [&>span>span]:block [&>span>span]:truncate"
-          triggerClassName="composer-model-trigger group-data-[composer-model-icon=true]/toolbar:px-1.5 group-data-[composer-model-icon=true]/toolbar:justify-center"
-          triggerIconClassName="hidden group-data-[composer-model-icon=true]/toolbar:inline-flex"
+          indicatorClassName="block opacity-75 group-data-[composer-model-icon=true]/toolbar:hidden"
+          triggerLabelClassName="block min-w-0 text-left font-medium group-data-[composer-model-icon=true]/toolbar:hidden [&>span]:max-w-full [&>span>span]:block [&>span>span]:truncate"
+          triggerClassName="composer-model-trigger h-7 gap-1.5 rounded-full border border-border/70 bg-surface/80 pl-2.5 pr-2 text-ui-sm hover:bg-surface-hover group-data-[composer-model-icon=true]/toolbar:w-7 group-data-[composer-model-icon=true]/toolbar:px-0 group-data-[composer-model-icon=true]/toolbar:justify-center"
+          triggerIconClassName="inline-flex size-3.5"
           focusSelectorOnClose={V4_COMPOSER_INPUT_SELECTOR}
           providerSubmenuClassName={providerSubmenuClassName}
         />
@@ -1406,7 +1422,7 @@ function V4ComposerModelControlsImpl({
       {highspeedPresented && highspeedExpiresAt !== undefined ? (
         <HighspeedCountdown expiresAt={highspeedExpiresAt} />
       ) : null}
-      {thoughtOption && (modelLocked || highspeedPresented) ? (
+      {thoughtOption ? (
         <ThoughtLevelCycleControl
           composerCollapsePriority={3}
           labelVisibilityClassName="inline-flex"
