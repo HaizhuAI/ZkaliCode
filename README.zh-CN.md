@@ -16,6 +16,7 @@
 [![Permissions](https://img.shields.io/badge/Security-5%20%E7%BA%A7%E6%9D%83%E9%99%90%E4%B8%8E%E6%B2%99%E7%AE%B1-F59E0B?style=flat-square)](#5-级执行权限与沙箱治理体系)
 [![Theme](https://img.shields.io/badge/Theme-%E6%B5%85%E8%89%B2%20%7C%20%E6%B7%B1%E8%89%B2%20%7C%20%E8%B7%9F%E9%9A%8F%E7%B3%BB%E7%BB%9F-38BDF8?style=flat-square)](#界面概览)
 [![Agents](https://img.shields.io/badge/Agents-12%20%E4%B8%93%E5%AE%B6%E4%BB%A3%E7%90%86%20%2B%2010%20MCP%20%E5%B7%A5%E5%85%B7-818CF8?style=flat-square)](#安全智能体架构)
+[![QQ Group](https://img.shields.io/badge/QQ%E4%BA%A4%E6%B5%81%E7%BE%A4-1103140884-12B7F5?style=flat-square)](#社区交流)
 [![License](https://img.shields.io/badge/License-Apache%202.0-212121?style=flat-square)](#安全与合规声明)
 
 </div>
@@ -195,6 +196,18 @@ node --import tsx --test apps/zcode-cli/packages/zkali-plugin/test/zkali-v2.test
 # DESIGN.md 规范校验
 npx -y -p "@google/design.md" designmd lint docs/zkalicode/DESIGN.md
 ```
+
+---
+
+## 社区交流
+
+欢迎加入技术交流群，共同探讨 ZkaliCode 使用、模型配置、安全工具链扩展与功能建议：
+
+- **QQ交流群:1103140884**（HaizhuAI讨论群）
+
+<p align="left">
+  <img src="./docs/images/qq-group-qr.jpg" alt="QQ交流群:1103140884 二维码" width="260" style="border-radius: 12px;" />
+</p>
 
 ---
 

@@ -16,6 +16,7 @@
 [![Permissions](https://img.shields.io/badge/Security-5--Tier%20Permissions%20%26%20Sandbox-F59E0B?style=flat-square)](#execution-permissions--sandbox-governance)
 [![Theme](https://img.shields.io/badge/Theme-Light%20%7C%20Dark%20%7C%20System-38BDF8?style=flat-square)](#interface-overview)
 [![Agents](https://img.shields.io/badge/Agents-12%20Specialists%20%2B%2010%20MCP%20Tools-818CF8?style=flat-square)](#security-agent-architecture)
+[![QQ Group](https://img.shields.io/badge/QQ%20Group-1103140884-12B7F5?style=flat-square)](#community)
 [![License](https://img.shields.io/badge/License-Apache%202.0-212121?style=flat-square)](#security--compliance)
 
 </div>
@@ -195,6 +196,18 @@ node --import tsx --test apps/zcode-cli/packages/zkali-plugin/test/zkali-v2.test
 # Design token specification check
 npx -y -p "@google/design.md" designmd lint docs/zkalicode/DESIGN.md
 ```
+
+---
+
+## Community
+
+Join the community group for ZkaliCode updates, provider setups, custom security plugins, and feedback:
+
+- **QQ交流群:1103140884** (HaizhuAI Discussion Group)
+
+<p align="left">
+  <img src="./docs/images/qq-group-qr.jpg" alt="QQ Group 1103140884 QR Code" width="260" style="border-radius: 12px;" />
+</p>
 
 ---
 
