@@ -34,6 +34,7 @@ Designed for high-trust, offline-capable environments, ZkaliCode boots directly 
 - **12 Specialist Security Agents & 10 Zero-Dependency MCP Tools**: Coordinated multi-agent workflows covering reconnaissance, Web/API security, binary analysis, reverse engineering, mobile security, cloud/Kubernetes posture, source-code auditing, red/blue operations, traffic analysis, and structured reporting.
 - **Per-Turn Performance Telemetry & Local Analytics Dashboard**: Real-time `tok/s` decode throughput, `TTFT`, honest Prompt cache-hit precision, 4-stage latency distribution (`TTFT / Decode / Tool / Other`), context-window fluid gauge, and a SQLite-backed optical analytics dashboard.
 - **Full Extensibility & Remote Operations**: Native MCP server ecosystem, Plugin Store, custom Skills, Subagents, Slash Commands, lifecycle Hooks, Automations, persistent Memory, embedded Browser & Computer Use, SSH/WSL/Docker remote workspaces, local-to-remote configuration sync, and multi-provider gateway routing (Allin Gateway, OpenCodeZen Pool, Ollama, OpenAI, and Anthropic-compatible endpoints).
+- **Immersive Glass Theme Studio & 60fps Live Wallpaper Engine**: Choose between a crisp **Matte Gallery Frame** sidebar and **Full-Window Frosted Glass** sidebar across 6 curated presets (`Cinema Horizon`, `Aurora Veil`, `Twilight Rain`, `Daylight Frost`, `Obsidian Prism`, `Obsidian Classic`), complete with custom accent color pickers, surface temperature, corner radius controls, and JSON theme import/export. Ships with **6 built-in 60fps live animated wallpapers**, **8 static artworks**, persistent local image (`PNG/JPG/WebP/GIF/AVIF`) and looping video (`MP4/WebM`, up to 50 MB) import via IndexedDB, and live sliders for glass opacity (`20%–95%`), frost blur (`0–32px`), atmospheric scrim, backdrop blur, and motion speed.
 - **Adaptive Light / Dark / System Desktop Experience**: Native Windows, macOS, and Linux builds with automatic OS theme synchronization, WCAG AA/AAA dual-theme semantic color palettes, and crisp geometric brand identity across `16px`–`1024px`.
 
 ---
@@ -66,13 +67,25 @@ Prebuilt native installers are built automatically via [GitHub Actions](./.githu
 
 ![ZkaliCode Light Session and Telemetry](./docs/images/zkalicode-chat-light.png)
 
-### 2. Bottom-Bar Model / Custom Provider & Progressive Thinking Effort Controls
+### 2. Immersive Frosted-Glass Themes, 60fps Live Wallpapers & Custom Import
+
+> Pairs an opaque matte sidebar and inset rounded cinema viewport with a single-layer frosted-glass floating composer (`backdrop-filter` real-time refraction) — or switch to full-window frosted sidebar transparency in one click. Includes **6 built-in 60fps dynamic wallpapers** (Windy Meadow, Northern Lights Aurora, Twilight Rain, Alpine Dawn, Abyssal Caustics, Obsidian Nebula), **8 static artworks**, persistent custom local image & `MP4`/`WebM` video import, and live controls for glass opacity, blur radius, atmospheric scrim, motion speed, and JSON theme sharing.
+
+![ZkaliCode Cinema Horizon Immersive Frame and Smoked Glass](./docs/images/zkalicode-immersive-cinema.png)
+
+![ZkaliCode Aurora Veil Full-Window Frosted Glass Sidebar](./docs/images/zkalicode-immersive-aurora.png)
+
+![ZkaliCode Daylight Frost Light Immersive Theme](./docs/images/zkalicode-immersive-light.png)
+
+![ZkaliCode Custom Theme Studio and Live Wallpaper Gallery](./docs/images/zkalicode-theme-studio.png)
+
+### 3. Bottom-Bar Model / Custom Provider & Progressive Thinking Effort Controls
 
 > Click the bottom-bar model capsule (`Ctrl+M`) to switch built-in or custom providers (Allin Gateway, OpenCodeZen, Anthropic, OpenAI/Codex, Ollama), search models, manage custom model configs in one click, or drag the **progressive optical effort slider**. Use the standalone effort capsule (`Ctrl+T`) beside it to step smoothly from `Off` through `Low`, `Medium`, `High`, and `Extra High / Max` with escalating 4-bar crystal meters, chromatic sweeps, and starfield particles.
 
 ![ZkaliCode Model and Progressive Thinking Effort Controls](./docs/images/zkalicode-model-effort-menu.png)
 
-### 3. 5-Tier Execution Permission Picker & Settings Center
+### 4. 5-Tier Execution Permission Picker & Settings Center
 
 > Press `Ctrl+Shift+M` or click the permission selector inside the composer to switch between read-only `Plan` mode and `Safe` / `Auto` / `Turbo` / `Full Access` without interrupting active sessions.
 
@@ -82,7 +95,7 @@ Prebuilt native installers are built automatically via [GitHub Actions](./.githu
 
 ![ZkaliCode Permissions and Sandbox Settings](./docs/images/zkalicode-permissions-settings.png)
 
-### 4. Single-Turn Telemetry Popover & Turn-by-Turn Session Statistics
+### 5. Single-Turn Telemetry Popover & Turn-by-Turn Session Statistics
 
 <details open>
 <summary><strong>Turn Telemetry Popover (4-stage latency distribution + exact Input / Cache Read / Reasoning breakdown)</strong></summary>
@@ -95,7 +108,7 @@ Prebuilt native installers are built automatically via [GitHub Actions](./.githu
 
 ![ZkaliCode Session Statistics](./docs/images/zkalicode-stats-modal.png)
 
-### 5. Local Token & Security Operations Analytics Dashboard
+### 6. Local Token & Security Operations Analytics Dashboard
 
 > Pure local SQLite telemetry rendered with zero external charting dependencies: animated shallow-water cache-efficiency vial, 2×2 KPI strip, dual-axis daily token velocity and cache-hit curve, 52-week activity heatmap, 24-hour operational pulse, model/gateway throughput matrix, and MCP tool telemetry in both dark and light themes.
 

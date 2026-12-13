@@ -46,6 +46,7 @@ import {
 } from "@/v4/usePaneSessionPersistence.js";
 import { requestV4ComposerDraftWorkspaceTransfer } from "@/v4/composer/composerDraftWorkspaceTransfer.js";
 import { ProjectComposerMenu, ProjectDirectoryProvider } from "@/project-sidebar/index.js";
+import { ZkaliWallpaperLayer } from "@/zkali-wallpaper/index.js";
 import { DesktopTopOverlay } from "@/DesktopTopOverlay.js";
 import { DesktopWindowFrame } from "@/DesktopWindowFrame.js";
 import { WorkspacePluginPreview } from "@/workspace-plugin-preview/index.js";
@@ -2816,7 +2817,7 @@ const WorkspaceShellLayoutContent = memo(function WorkspaceShellLayoutComponent(
                     <section
                       data-workspace-conversation-frame="true"
                       className={cn(
-                        "relative flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background",
+                        "relative isolate flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background",
                         isSidePaneVisible
                           ? "rounded-[var(--workspace-panel-radius)] border border-border"
                           : resolveWorkspaceShellWindowChromeClass({
@@ -2837,6 +2838,7 @@ const WorkspaceShellLayoutContent = memo(function WorkspaceShellLayoutComponent(
                         isFullView && "rounded-none border-0",
                       )}
                     >
+                      <ZkaliWallpaperLayer scope="viewport" />
                       {shouldRenderWorkspaceHeader && !isFullView ? (
                         <ScopedErrorBoundary
                           scope="workspace-header"

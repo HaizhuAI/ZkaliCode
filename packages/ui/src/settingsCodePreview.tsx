@@ -183,7 +183,7 @@ export function AppearanceSectionContent({
         </Card>
       </div>
 
-      <WallpaperSection />
+      <WallpaperSection onThemeChange={setTheme} />
 
       <div className="space-y-6">
         <div className="min-w-0 space-y-3">

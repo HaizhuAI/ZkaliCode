@@ -34,6 +34,7 @@
 - **12 支安全专家代理与 10 件零依赖 MCP 安全工具**：支持多代理协同编排，覆盖资产测绘、Web/API 攻防、二进制利用、逆向工程、移动安全、云原生与 K8s 审计、源码漏洞挖掘、红蓝对抗、流量分析与结构化报告生成。
 - **单轮实时性能遥测与本地分析大屏**：精确展示每轮解码速率（`tok/s`）、首字延迟（`TTFT`）、诚实 Prompt 缓存命中率、四阶段耗时分布条（`TTFT / Decode / Tool / Other`）、流体上下文水位计及纯本地 SQLite 驱动的光学分析大屏。
 - **完整插件与远程扩展生态**：原生支持 MCP 服务器、插件市场、自定义技能（Skills）、子代理编排、斜杠命令、生命周期 Hooks、定时任务、长期记忆、内嵌浏览器与电脑操控、SSH/WSL/Docker 远程工作区、本地→远程配置同步迁移以及多源模型聚合路由（Allin Gateway、OpenCodeZen 号池、Ollama 及任意 OpenAI / Anthropic 协议接口）。
+- **沉浸式毛玻璃主题工坊与 60fps 动态壁纸引擎**：支持 **实体画框侧栏** 与 **全窗毛玻璃穿透侧栏** 双形态，内置 6 套精选沉浸式主题预设（`云巅沉浸` / `极光暗夜` / `雨夜霓虹` / `晴空微光` / `星云棱镜` / `经典石墨`）、自定义主强调色 / 表面色调 / 圆角曲率与 JSON 配置导入导出；内置 **6 款 60fps 实时动态壁纸** + **8 款静态艺术画布**，并支持本地图片（`PNG/JPG/WebP/GIF/AVIF`）及循环视频（`MP4/WebM`，最大 50MB）持久化导入，提供玻璃不透明度（`20%–95%`）、毛玻璃模糊半径（`0–32px`）、柔和遮罩、背景虚化与动效速率实时调节。
 - **浅色 / 深色 / 跟随系统自适应桌面体验**：提供 Windows、macOS、Linux 原生安装包，支持操作系统外观实时同步、双主题 WCAG AA/AAA 语义色阶与全尺寸极简几何品牌标识。
 
 ---
@@ -66,13 +67,25 @@
 
 ![ZkaliCode 浅色会话与遥测](./docs/images/zkalicode-chat-light.png)
 
-### 2. 底部模型/自定义供应商切换与渐进式思考档位控制
+### 2. 沉浸式毛玻璃主题、60fps 动态壁纸与自定义导入
+
+> 采用「实体磨砂侧栏 + 居中圆角动态视口 + 熏黑/透白毛玻璃悬浮输入框（实时 `backdrop-filter` 光学折射）」沉浸式架构，亦支持一键切换全窗毛玻璃穿透模式。内置 **6 款 60fps 实时动态沉浸壁纸**（云巅清风、极夜流光、雨夜霓虹、雪境晨曦、深海幽光、星云棱镜）、**8 款静态艺术壁纸** 与本地图片 / `MP4` / `WebM` 动态壁纸持久化导入，支持玻璃透明度、毛玻璃模糊度、径向柔和遮罩、背景虚化、动效速率与自定义主题 JSON 实时调校。
+
+![ZkaliCode 云巅沉浸实体画框与熏黑毛玻璃](./docs/images/zkalicode-immersive-cinema.png)
+
+![ZkaliCode 极光暗夜全窗毛玻璃穿透侧栏](./docs/images/zkalicode-immersive-aurora.png)
+
+![ZkaliCode 晴空微光浅色动态壁纸](./docs/images/zkalicode-immersive-light.png)
+
+![ZkaliCode 沉浸式主题工坊与动态壁纸库](./docs/images/zkalicode-theme-studio.png)
+
+### 3. 底部模型/自定义供应商切换与渐进式思考档位控制
 
 > 点击底部模型胶囊（`Ctrl+M`）可直接切换 Allin 聚合网关、OpenCodeZen、Anthropic、OpenAI/Codex、Ollama 等内置与自定义供应商，支持模型搜索、一键直达自定义模型配置以及拖动 **渐进式光学思考滑杆**；右侧独立思考胶囊（`Ctrl+T`）支持在 `关闭 → 低 → 中 → 高 → 极高 / Max` 间流畅切档，色阶、4 段晶柱能量计、流光扫射与星尘流速随思考强度自然递进。
 
 ![ZkaliCode 底部模型选择与渐进思考档位控制](./docs/images/zkalicode-model-effort-menu.png)
 
-### 3. 5 级执行权限与沙箱选择器及设置中心
+### 4. 5 级执行权限与沙箱选择器及设置中心
 
 > 通过输入框权限胶囊或快捷键 `Ctrl+Shift+M`，可在会话中即时切换 `Plan` 只读规划与 `Safe` / `Auto` / `Turbo` / `Full Access` 执行模式。
 
@@ -82,7 +95,7 @@
 
 ![ZkaliCode 权限与沙箱设置](./docs/images/zkalicode-permissions-settings.png)
 
-### 4. 单轮遥测详情与会话逐轮统计分析
+### 5. 单轮遥测详情与会话逐轮统计分析
 
 <details open>
 <summary><strong>单轮遥测展开卡（四阶段耗时分布条 + 精确未缓存输入 / 缓存读取 / 推理 Token 拆分）</strong></summary>
@@ -95,7 +108,7 @@
 
 ![ZkaliCode 会话逐轮遥测分析](./docs/images/zkalicode-stats-modal.png)
 
-### 5. 本地 Token 与网安作战数据大屏（明暗双主题）
+### 6. 本地 Token 与网安作战数据大屏（明暗双主题）
 
 > 基于本地持久化 SQLite 与零第三方图表依赖的内联 SVG 构建：动态浅水缓存玻璃容器、2×2 核心指标卡、每日双轴 Token 吞吐与缓存命中率趋势图、52 周热力图、24 小时作战节律脉冲、模型吞吐矩阵与 MCP 工具执行遥测。
 

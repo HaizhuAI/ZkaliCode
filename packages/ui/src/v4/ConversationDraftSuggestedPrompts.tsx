@@ -32,14 +32,21 @@ const PLUGIN_SUCCESS_ROLL_TRANSITION = {
   ease: [0.4, 0, 0.2, 1],
 } as const;
 
+const PROMPT_ICON_ACCENT_CLASSES = [
+  "bg-emerald-500/15 text-emerald-500 dark:bg-emerald-400/18 dark:text-emerald-300",
+  "bg-sky-500/15 text-sky-600 dark:bg-sky-400/18 dark:text-sky-300",
+  "bg-amber-500/15 text-amber-600 dark:bg-amber-400/18 dark:text-amber-300",
+  "bg-rose-500/15 text-rose-600 dark:bg-rose-400/18 dark:text-rose-300",
+] as const;
+
 function DraftSuggestedPromptIcon({ name }: { name?: string }) {
   return (
     <ClientSceneLucideIcon
       name={name}
       aria-hidden="true"
-      className="size-4"
+      className="size-3.5"
       strokeWidth={2}
-      fallback={<SquareCode aria-hidden="true" className="size-4" strokeWidth={2} />}
+      fallback={<SquareCode aria-hidden="true" className="size-3.5" strokeWidth={2} />}
     />
   );
 }
@@ -318,7 +325,7 @@ export function ConversationDraftSuggestedPrompts({
                   title={label}
                   disabled={!onSelect || disabled}
                   onClick={onSelect ? () => onSelect(item) : undefined}
-                  className="zcode-draft-prompt-waterfall h-8.5 min-w-0 justify-start gap-1.5 overflow-hidden rounded-full border-border/75 bg-surface/65 px-3.5 text-left text-ui-sm font-normal leading-4.5 text-foreground hover:border-border-hover hover:bg-surface"
+                  className="zcode-draft-prompt-waterfall h-9 min-w-0 justify-start gap-2 overflow-hidden rounded-full border-border/75 bg-surface/70 pl-2 pr-3.5 text-left text-ui-sm font-normal leading-4.5 text-foreground hover:border-border-hover hover:bg-surface"
                   style={
                     {
                       "--zcode-draft-prompt-waterfall-delay": `${index * 65}ms`,
@@ -327,13 +334,16 @@ export function ConversationDraftSuggestedPrompts({
                 >
                   <span
                     data-draft-suggested-prompt-icon="true"
-                    className="flex size-3.5 shrink-0 items-center justify-center text-foreground-subtle transition-colors group-hover/button:text-foreground motion-reduce:transition-none"
+                    className={cn(
+                      "flex size-5.5 shrink-0 items-center justify-center rounded-md transition-colors motion-reduce:transition-none",
+                      PROMPT_ICON_ACCENT_CLASSES[index % PROMPT_ICON_ACCENT_CLASSES.length],
+                    )}
                   >
                     <DraftSuggestedPromptIcon name={item.iconName} />
                   </span>
                   <span
                     data-draft-suggested-prompt-text="true"
-                    className="min-w-0 max-w-64 truncate text-ui-sm text-foreground-subtle transition-colors group-hover/button:text-foreground motion-reduce:transition-none"
+                    className="min-w-0 max-w-64 truncate text-ui-sm text-foreground/85 transition-colors group-hover/button:text-foreground motion-reduce:transition-none"
                   >
                     {label}
                   </span>

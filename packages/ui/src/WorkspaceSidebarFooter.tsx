@@ -29,6 +29,7 @@ import {
   PencilRuler,
   Settings,
   ShieldCheck,
+  Sparkles,
   Sun,
   ZoomIn,
   ZoomOut,
@@ -42,6 +43,7 @@ import type { Theme } from "@/useTheme.js";
 import { WorkspaceWebRemoteControlTrigger } from "@/WorkspaceWebRemoteControlTrigger.js";
 import type { WorkspaceSidebarFooterUsageSummaryContent } from "@/WorkspaceSidebarFooterUsageSummary.js";
 import { ZkaliCodeLogo } from "@/zkali-brand/index.js";
+import { findThemePreset, ZKALI_THEME_PRESETS } from "@/zkali-wallpaper/index.js";
 
 const DESKTOP_ZOOM_MIN_LEVEL = -3;
 const DESKTOP_ZOOM_MAX_LEVEL = 5;
@@ -86,6 +88,8 @@ export const WorkspaceSidebarFooter = memo(function WorkspaceSidebarFooterCompon
   const platform = usePlatform();
   const interfaceMode = useZCodeStore((state) => state.interfaceMode);
   const setInterfaceMode = useSetInterfaceModeWithTelemetry(platform, "app.profile");
+  const wallpaperSettings = useZCodeStore((state) => state.wallpaperSettings);
+  const setWallpaperSettings = useZCodeStore((state) => state.setWallpaperSettings);
   const zoomInShortcutLabel = useShortcutCommandLabel("zoomIn");
   const zoomOutShortcutLabel = useShortcutCommandLabel("zoomOut");
   const resetZoomShortcutLabel = useShortcutCommandLabel("resetZoom");
@@ -210,6 +214,40 @@ export const WorkspaceSidebarFooter = memo(function WorkspaceSidebarFooterCompon
                   {SUPPORTED_LOCALES.map((locale) => (
                     <DropdownMenuRadioItem key={locale} value={locale} lang={locale}>
                       {LOCALE_NATIVE_NAMES[locale]}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger>
+                <Sparkles className="size-4 text-zk-emerald" />
+                沉浸式主题与壁纸
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className="w-52">
+                <DropdownMenuRadioGroup
+                  value={
+                    wallpaperSettings.enabled ? wallpaperSettings.themePreset : "obsidian-default"
+                  }
+                  onValueChange={(presetId) => {
+                    const preset = findThemePreset(presetId);
+                    if (!preset) return;
+                    setWallpaperSettings(preset.patch);
+                    onThemeChange(
+                      preset.recommendedColorMode === "light" ? "zai-light" : "zai-dark",
+                    );
+                  }}
+                >
+                  {ZKALI_THEME_PRESETS.map((preset) => (
+                    <DropdownMenuRadioItem key={preset.id} value={preset.id}>
+                      <span className="flex items-center gap-2">
+                        <span
+                          aria-hidden="true"
+                          className="size-2.5 shrink-0 rounded-full border border-white/25"
+                          style={{ backgroundColor: preset.swatches[2] }}
+                        />
+                        <span>{preset.nameZh}</span>
+                      </span>
                     </DropdownMenuRadioItem>
                   ))}
                 </DropdownMenuRadioGroup>

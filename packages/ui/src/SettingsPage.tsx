@@ -98,6 +98,7 @@ import { WorkspaceFileSearchSection } from "@/settings/WorkspaceFileSearchSectio
 import { MemorySettingsPage } from "@/settings/MemorySettingsSection.js";
 import { PersonalizationSection } from "@/settings/PersonalizationSection.js";
 import { PermissionsSandboxSection } from "@/settings/permissions-sandbox/index.js";
+import { ZkaliWallpaperLayer } from "@/zkali-wallpaper/index.js";
 import { OpenCodeZenPoolSection } from "@/settings/opencodezen-pool/OpenCodeZenPoolSection.js";
 import { AllinGwSection } from "@/settings/allin-gw/AllinGwSection.js";
 import { BrowserSettingsSection } from "@/settings/BrowserSettingsSection.js";
@@ -1741,11 +1742,12 @@ export function SettingsPage({
             <div
               data-settings-panel-frame="true"
               className={cn(
-                "relative flex flex-col min-h-0 h-full border border-border bg-background",
+                "relative isolate flex flex-col min-h-0 h-full overflow-hidden border border-border bg-background",
                 // 直接写像素圆角会绕过设计 token；设置页与工作区统一复用 rounded-md（默认 6px）。
                 isWindowsDesktop ? "rounded-md" : "rounded-xl",
               )}
             >
+              <ZkaliWallpaperLayer scope="viewport" />
               {!usesInlineWindowControls ? (
                 <div
                   className={cn(

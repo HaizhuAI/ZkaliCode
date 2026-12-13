@@ -2566,18 +2566,251 @@ body {
 }
 
 /* ============================================================================
- * zkali 壁纸模式：画布级 bg-background 穿透，露出 RootShell 壁纸层。
- * 只作用于工具类，不改 --color-background 变量本身——终端（--color-terminal-bg）、
- * bg-popover / bg-card / 半透明变体（bg-background/72）保持原色与可读性。
+ * ZkaliCode 沉浸式动态壁纸、毛玻璃透明度与自定义主题引擎（FileOS Cinema Frame × Smoked Glass）
+ * - 默认 sidebarStyle="matte"：左侧栏保持克制实体画框，主视口圆角内嵌动态风景画布
+ * - 可选 sidebarStyle="glass"：全窗动态壁纸穿透 + 侧栏/主视口一体化毛玻璃
+ * - 透明度、模糊度、强调色、表面色调与圆角全部由 CSS 变量实时驱动，支持 prefers-reduced-motion / transparency
  * ==========================================================================*/
-html.zkali-wallpaper .bg-background {
+@keyframes zk-wallpaper-ambient-breath {
+  0% {
+    transform: scale(1.02);
+  }
+  100% {
+    transform: scale(1.065);
+  }
+}
+
+.zk-wallpaper-ambient-drift {
+  animation: zk-wallpaper-ambient-breath 26s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zk-wallpaper-ambient-drift {
+    animation: none;
+  }
+}
+
+/* 自定义主强调色（仅在非默认强调色时生效） */
+html.zkali-custom-accent {
+  --color-zk-emerald: var(--zk-custom-accent, #10a37f);
+  --zk-prism-emerald: var(--zk-custom-accent, #10a37f);
+  --color-input-border-focused: color-mix(in oklab, var(--zk-custom-accent, #10a37f) 55%, transparent);
+}
+
+/* 自定义圆角档位 */
+html[data-zkali-radius="compact"] [data-composer-layout],
+html[data-zkali-radius="soft"] [data-composer-layout] {
+  border-radius: var(--zk-composer-radius-inner, 22px);
+}
+
+html[data-zkali-radius="compact"] .chat-composer-input-surface:has([data-composer-layout]),
+html[data-zkali-radius="soft"] .chat-composer-input-surface:has([data-composer-layout]) {
+  border-radius: var(--zk-composer-radius-outer, 26px);
+}
+
+/* 沉浸壁纸模式：主画布与内容视口穿透露出动态壁纸层 */
+html.zkali-wallpaper [data-workspace-conversation-frame="true"],
+html.zkali-wallpaper [data-settings-panel-frame="true"] {
+  background-color: transparent !important;
+  border-radius: var(--zk-panel-radius, 14px);
+}
+
+html.zkali-wallpaper [data-workspace-conversation-frame="true"] .bg-background,
+html.zkali-wallpaper [data-settings-panel-frame="true"] .bg-background {
   background-color: transparent;
 }
 
-/* 壁纸态下带 bg-background 的可滚动区背景穿透，滚动条轨道不受影响 */
-html.zkali-wallpaper body,
-html.zkali-wallpaper #root {
+/* 实体画框侧栏模式（FileOS 同款：侧栏保持沉稳纯色画框，主视口内嵌居中动态画布） */
+html.zkali-wallpaper.zkali-sidebar-matte.dark [data-workspace-shell],
+html.zkali-wallpaper.zkali-sidebar-matte.dark [data-testid="settings-page"] {
+  background-color: var(--zk-sidebar-matte-dark, #1b1d22);
+}
+
+html.zkali-wallpaper.zkali-sidebar-matte:not(.dark) [data-workspace-shell],
+html.zkali-wallpaper.zkali-sidebar-matte:not(.dark) [data-testid="settings-page"] {
+  background-color: var(--zk-sidebar-matte-light, #f4f6fa);
+}
+
+html.zkali-wallpaper.zkali-sidebar-matte.dark [data-workspace-conversation-frame="true"],
+html.zkali-wallpaper.zkali-sidebar-matte.dark [data-settings-panel-frame="true"] {
+  border-color: rgba(255, 255, 255, 0.11);
+}
+
+html.zkali-wallpaper.zkali-sidebar-matte:not(.dark) [data-workspace-conversation-frame="true"],
+html.zkali-wallpaper.zkali-sidebar-matte:not(.dark) [data-settings-panel-frame="true"] {
+  border-color: rgba(15, 23, 42, 0.1);
+}
+
+/* 全窗毛玻璃侧栏模式（壁纸铺满整窗，侧栏与主区共用实时可调毛玻璃） */
+html.zkali-wallpaper.zkali-sidebar-glass body,
+html.zkali-wallpaper.zkali-sidebar-glass #root,
+html.zkali-wallpaper.zkali-sidebar-glass [data-desktop-window-frame="true"],
+html.zkali-wallpaper.zkali-sidebar-glass [data-workspace-shell],
+html.zkali-wallpaper.zkali-sidebar-glass [data-testid="settings-page"] {
   background: transparent !important;
+}
+
+html.zkali-wallpaper.zkali-sidebar-glass.dark [data-testid="sidebar"],
+html.zkali-wallpaper.zkali-sidebar-glass.dark [data-testid="settings-page"] > aside {
+  background-color: rgba(var(--zk-glass-rgb-dark, 22, 26, 33), calc(var(--zk-glass-opacity, 0.6) * 0.9));
+  backdrop-filter: blur(var(--zk-glass-blur, 22px)) saturate(165%);
+  border-right: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+html.zkali-wallpaper.zkali-sidebar-glass:not(.dark) [data-testid="sidebar"],
+html.zkali-wallpaper.zkali-sidebar-glass:not(.dark) [data-testid="settings-page"] > aside {
+  background-color: rgba(var(--zk-glass-rgb-light, 255, 255, 255), calc(var(--zk-glass-opacity, 0.72) * 0.92));
+  backdrop-filter: blur(var(--zk-glass-blur, 22px)) saturate(165%);
+  border-right: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+/* 设置页沉浸护眼薄幕：保留背景动态风景通透感，同时确保页头与分区标题在任意明暗壁纸上清晰可读 */
+html.zkali-wallpaper.dark [data-settings-panel-frame="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: rgba(var(--zk-glass-rgb-dark, 22, 26, 33), 0.44);
+}
+
+html.zkali-wallpaper:not(.dark) [data-settings-panel-frame="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: rgba(var(--zk-glass-rgb-light, 255, 255, 255), 0.68);
+}
+
+/* 熏黑 / 晴空毛玻璃悬浮输入框（只保留标准 backdrop-filter，避免编译期被折叠为已废弃前缀；避免内外嵌套双重模糊） */
+html.zkali-wallpaper.dark .chat-composer-input-surface.rounded-\[26px\] {
+  background-color: rgba(var(--zk-glass-rgb-dark, 22, 26, 33), var(--zk-glass-opacity, 0.6));
+  backdrop-filter: blur(var(--zk-glass-blur, 22px)) saturate(170%);
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.09),
+    0 20px 44px -14px rgba(0, 0, 0, 0.62);
+}
+
+html.zkali-wallpaper.dark .chat-composer-input-surface.rounded-\[26px\] [data-composer-layout] {
+  background-color: rgba(255, 255, 255, 0.045);
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow: none;
+}
+
+html.zkali-wallpaper.dark .chat-composer-input-surface:not(.rounded-\[26px\]) [data-composer-layout] {
+  background-color: rgba(var(--zk-glass-rgb-dark, 22, 26, 33), var(--zk-glass-opacity, 0.6));
+  backdrop-filter: blur(var(--zk-glass-blur, 22px)) saturate(170%);
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.09),
+    0 20px 44px -14px rgba(0, 0, 0, 0.62);
+}
+
+html.zkali-wallpaper:not(.dark) .chat-composer-input-surface.rounded-\[26px\] {
+  background-color: rgba(var(--zk-glass-rgb-light, 255, 255, 255), var(--zk-glass-opacity, 0.74));
+  backdrop-filter: blur(var(--zk-glass-blur, 22px)) saturate(170%);
+  border-color: rgba(255, 255, 255, 0.78);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.85),
+    0 18px 40px -14px rgba(15, 23, 42, 0.18);
+}
+
+html.zkali-wallpaper:not(.dark) .chat-composer-input-surface.rounded-\[26px\] [data-composer-layout] {
+  background-color: rgba(255, 255, 255, 0.54);
+  border-color: rgba(15, 23, 42, 0.08);
+  box-shadow: none;
+}
+
+html.zkali-wallpaper:not(.dark) .chat-composer-input-surface:not(.rounded-\[26px\]) [data-composer-layout] {
+  background-color: rgba(var(--zk-glass-rgb-light, 255, 255, 255), var(--zk-glass-opacity, 0.74));
+  backdrop-filter: blur(var(--zk-glass-blur, 22px)) saturate(170%);
+  border-color: rgba(255, 255, 255, 0.78);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.85),
+    0 18px 40px -14px rgba(15, 23, 42, 0.18);
+}
+
+/* 沉浸模式下首页问候语、品牌徽章与快捷胶囊的高对比光学层次 */
+html.zkali-wallpaper.dark [data-v4-draft-greeting="true"] {
+  color: #ffffff;
+  text-shadow: 0 2px 20px rgba(0, 0, 0, 0.56);
+}
+
+html.zkali-wallpaper.dark [data-testid="chat-empty"] p:not([data-v4-draft-greeting]) {
+  color: rgba(255, 255, 255, 0.86);
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.52);
+}
+
+html.zkali-wallpaper:not(.dark) [data-v4-draft-greeting="true"] {
+  color: #0f172a;
+  text-shadow: 0 1px 16px rgba(255, 255, 255, 0.88);
+}
+
+html.zkali-wallpaper:not(.dark) [data-testid="chat-empty"] p:not([data-v4-draft-greeting]) {
+  color: rgba(15, 23, 42, 0.82);
+  text-shadow: 0 1px 12px rgba(255, 255, 255, 0.84);
+}
+
+html.zkali-wallpaper.dark [data-draft-suggested-prompt] {
+  background-color: rgba(var(--zk-glass-rgb-dark, 22, 26, 33), calc(var(--zk-glass-opacity, 0.6) * 0.94));
+  backdrop-filter: blur(14px) saturate(160%);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 8px 22px -10px rgba(0, 0, 0, 0.52);
+}
+
+html.zkali-wallpaper.dark [data-draft-suggested-prompt]:hover {
+  background-color: rgba(var(--zk-glass-rgb-dark, 22, 26, 33), min(0.92, calc(var(--zk-glass-opacity, 0.6) + 0.16)));
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+html.zkali-wallpaper:not(.dark) [data-draft-suggested-prompt] {
+  background-color: rgba(var(--zk-glass-rgb-light, 255, 255, 255), calc(var(--zk-glass-opacity, 0.74) * 0.94));
+  backdrop-filter: blur(14px) saturate(160%);
+  border-color: rgba(255, 255, 255, 0.75);
+  box-shadow: 0 8px 20px -10px rgba(15, 23, 42, 0.14);
+}
+
+/* 沉浸模式下用户气泡、设置卡片与数据大屏表面自动响应透明度滑杆 */
+html.zkali-wallpaper.dark [data-v4-user-input-bubble],
+html.zkali-wallpaper.dark [data-settings-panel-frame="true"] [data-slot="card"],
+html.zkali-wallpaper.dark [data-settings-panel-frame="true"] .zk-prism-surface {
+  background-color: rgba(var(--zk-glass-rgb-dark, 22, 26, 33), min(0.92, calc(var(--zk-glass-opacity, 0.6) + 0.14)));
+  backdrop-filter: blur(var(--zk-glass-blur, 22px)) saturate(160%);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+html.zkali-wallpaper:not(.dark) [data-v4-user-input-bubble],
+html.zkali-wallpaper:not(.dark) [data-settings-panel-frame="true"] [data-slot="card"],
+html.zkali-wallpaper:not(.dark) [data-settings-panel-frame="true"] .zk-prism-surface {
+  background-color: rgba(var(--zk-glass-rgb-light, 255, 255, 255), min(0.94, calc(var(--zk-glass-opacity, 0.74) + 0.12)));
+  backdrop-filter: blur(var(--zk-glass-blur, 22px)) saturate(160%);
+  border-color: rgba(255, 255, 255, 0.72);
+}
+
+/* 系统开启“降低透明度”辅助功能时自动退回高对比实体表面 */
+@media (prefers-reduced-transparency: reduce) {
+  html.zkali-wallpaper.dark .chat-composer-input-surface.rounded-\[26px\],
+  html.zkali-wallpaper.dark .chat-composer-input-surface:not(.rounded-\[26px\]) [data-composer-layout],
+  html.zkali-wallpaper.dark [data-draft-suggested-prompt],
+  html.zkali-wallpaper.dark [data-v4-user-input-bubble],
+  html.zkali-wallpaper.dark [data-settings-panel-frame="true"] [data-slot="card"],
+  html.zkali-wallpaper.zkali-sidebar-glass.dark [data-testid="sidebar"] {
+    background-color: rgba(24, 26, 30, 0.96) !important;
+    backdrop-filter: none !important;
+  }
+
+  html.zkali-wallpaper:not(.dark) .chat-composer-input-surface.rounded-\[26px\],
+  html.zkali-wallpaper:not(.dark) .chat-composer-input-surface:not(.rounded-\[26px\]) [data-composer-layout],
+  html.zkali-wallpaper:not(.dark) [data-draft-suggested-prompt],
+  html.zkali-wallpaper:not(.dark) [data-v4-user-input-bubble],
+  html.zkali-wallpaper:not(.dark) [data-settings-panel-frame="true"] [data-slot="card"],
+  html.zkali-wallpaper.zkali-sidebar-glass:not(.dark) [data-testid="sidebar"] {
+    background-color: rgba(255, 255, 255, 0.96) !important;
+    backdrop-filter: none !important;
+  }
 }
 
 /* 文字填充与图标分别控制，避免箭头和身份头像随摘要文字变色；扫光保留自身透明填充。 */
@@ -2627,7 +2860,6 @@ html.zkali-wallpaper #root {
   background: var(--zk-prism-surface, var(--color-card));
   border: 1px solid var(--zk-prism-border, var(--color-border));
   backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
 }
 
 .zk-dsh-pill {
