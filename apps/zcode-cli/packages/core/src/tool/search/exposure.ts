@@ -268,6 +268,8 @@ export function buildToolSearchAnnouncement(
   input: ToolExposureInput,
   compactDiscoveredTools?: ReadonlySet<string>,
 ): RuntimeAttachmentEntry | undefined {
+  // 纯文本请求没有可交付的工具，不能在写入历史前生成工具公告。
+  if (input.model.properties.supportsToolCall === false) return undefined;
   // Off 不需要公告或提升信息，保持关闭路径不扫描公告历史。
   if (resolveToolSearchMode(input.model, input.mode) === "off") return undefined;
   // Bug 根因：全量 metadata 与增量正文不一致，compact 保留尾部时会误以为旧名称仍在上下文。

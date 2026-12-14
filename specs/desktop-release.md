@@ -21,3 +21,5 @@ root version → check tag and manual input → build platform artifacts
 - Reject stale versions, unavailable files or missing architecture archives
   before generating checksums. Verify the contract with
   `node --test scripts/test/desktop-release.test.mjs`.
+
+- Build Apple Silicon packages on the GitHub-hosted macOS 26 ARM runner. The macOS 15 Intel job remains separate. Both jobs must finish before the release is published.

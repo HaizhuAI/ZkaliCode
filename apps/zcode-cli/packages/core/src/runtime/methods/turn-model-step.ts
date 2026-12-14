@@ -277,7 +277,10 @@ async function runModelBackedTurnStepImpl(
       onModelNetworkStatus: recordModelNetworkStatus,
       onStreamReasoningDelta: (text) => streamingToolCoordinator.recordReasoningDelta(text),
       onStreamTextDelta: (text) => streamingToolCoordinator.recordTextDelta(text),
-      onStreamToolCall: (toolCall) => streamingToolCoordinator.accept(toolCall),
+      // 未向纯文本连接声明工具。异常上游即使发回调用事件，也不能进入本地执行队列。
+      onStreamToolCall: model.properties.supportsToolCall === false
+        ? undefined
+        : (toolCall) => streamingToolCoordinator.accept(toolCall),
       streamRecovery: streamRecoveryRequest,
       tools: options.tools,
       toolSearchEnabled: options.toolSearch?.mode === "native",
@@ -573,7 +576,9 @@ async function runModelBackedTurnStepImpl(
   // 服务端内置工具在流中已切成独立的前序轮次（各自带结果提交），不是本 step 的最终调用：
   // 续写、超窗、fileChanges 不计它们；空结果判定仍算作有内容（最后一轮正文可以为空）。
   // web_search 等未切轮的 provider 调用仍按完整 tool call 处理（docs/model-request-output-tokens.md）。
-  const extractedToolCalls = this.extractToolCallsFromResult(result);
+  const extractedToolCalls = model.properties.supportsToolCall === false
+    ? []
+    : this.extractToolCallsFromResult(result);
   const providerRoundCallIds = new Set(
     (result.providerToolRounds ?? []).map((round) => round.toolCall.id),
   );

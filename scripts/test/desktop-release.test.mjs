@@ -93,3 +93,17 @@ test("版本、下载目标、内容或系统要求不符时阻断发布", async
   await rm(file);
   await assert.rejects(prepareReleaseAssets(dir, version), /missing/);
 });
+
+test("macOS installer matrix keeps independent native Apple Silicon and Intel jobs", async () => {
+  const workflow = parse(
+    await readFile(new URL("../../.github/workflows/release-desktop.yml", import.meta.url), "utf8"),
+  );
+  const mac = workflow.jobs.build.strategy.matrix.include.filter((entry) => entry.os === "mac");
+  assert.deepEqual(
+    mac.map((entry) => [entry.arch, entry.runner]),
+    [
+      ["arm64", "macos-26"],
+      ["x64", "macos-15-intel"],
+    ],
+  );
+});

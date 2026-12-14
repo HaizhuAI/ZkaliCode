@@ -51,10 +51,13 @@ export function prepareRuntimeProviderRequest(
     prompt?: string;
   },
 ) {
+  // 纯文本模型也会收到会话默认工具列表。必须在生成请求目录和历史引用前按本轮能力过滤，
+  // 否则适配器会拒绝普通文本消息。切换模型时重新计算，不能改写共享注册表。
+  const textOnly = input.model.properties.supportsToolCall === false;
   const exposure = buildToolExposure({
     model: input.model,
-    mode: runtime.config.toolSearch?.mode,
-    tools: input.tools,
+    mode: textOnly ? "off" : runtime.config.toolSearch?.mode,
+    tools: textOnly ? [] : input.tools,
     registry: input.registry,
     entries: input.entries,
     mcp: runtime.mcpServerStatusFacts,
