@@ -7,9 +7,8 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "Release tag to publish (e.g. v4.0.0)"
+        description: "Optional release tag. Must match v<package.json version>."
         required: false
-        default: "v4.0.0"
       publish_release:
         description: "Create or update GitHub Release with built artifacts"
         type: boolean
@@ -17,7 +16,10 @@ on:
         default: true
 
 permissions:
-  contents: write
+  contents: read
+
+env:
+  RELEASE_TAG: ${{ inputs.release_tag }}
 
 concurrency:
   group: release-desktop-${{ github.ref }}
@@ -72,6 +74,9 @@ jobs:
         with:
           node-version: "24"
           cache: "pnpm"
+
+      - name: Verify desktop release tag
+        run: node scripts/desktop-release.mjs
 
       - name: Install Linux packaging dependencies
         if: matrix.os == 'linux'
@@ -128,6 +133,9 @@ jobs:
                    packages/desktop/dist/latest*.yml; do
             cp -v "$f" release-staging/
           done
+          if [ "${{ matrix.os }}" = "mac" ]; then
+            mv release-staging/latest-mac.yml "release-staging/latest-mac-${{ matrix.arch }}.yml"
+          fi
           ls -lh release-staging/
 
       - name: Stage release artifacts (Windows)
@@ -156,16 +164,34 @@ jobs:
     name: Publish GitHub Release
     needs: [build]
     runs-on: ubuntu-latest
-    if: ${{ success() && (startsWith(github.ref, 'refs/tags/v') || inputs.publish_release == true) }}
+    if: ${{ success() && (github.event_name == 'push' || inputs.publish_release == true) }}
+    permissions:
+      contents: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "pnpm"
+
+      - name: Install locked release dependencies and test metadata checks
+        run: |
+          pnpm install --filter zcode --frozen-lockfile --ignore-scripts --config.node-linker=isolated
+          node --test scripts/test/desktop-release.test.mjs
 
       - name: Download all platform artifacts
         uses: actions/download-artifact@v4
         with:
           path: release-assets
           merge-multiple: true
+
+      - name: Verify release identity and merge update metadata
+        run: |
+          tag=$(node scripts/desktop-release.mjs release-assets)
+          echo "TAG_NAME=$tag" >> "$GITHUB_ENV"
 
       - name: Generate SHA256SUMS.txt
         shell: bash
@@ -178,12 +204,8 @@ jobs:
       - name: Create or update GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG_NAME: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || inputs.release_tag }}
         shell: bash
         run: |
-          if [ -z "$TAG_NAME" ]; then
-            TAG_NAME="v4.0.0"
-          fi
           NOTES=$(cat <<'EOF'
           ## ZkaliCode Desktop Release
 
