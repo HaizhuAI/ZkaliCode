@@ -1,5 +1,6 @@
 import { AlertTriangle, Clock, Database, Gauge, Layers, Zap } from "lucide-react";
 import { memo, useState } from "react";
+import { useZCodeIntl } from "@/i18n/IntlProvider.js";
 import { cn } from "@/components/lib/utils.js";
 import {
   Dialog,
@@ -34,31 +35,41 @@ export const SessionStatsDialog = memo(function SessionStatsDialog({
   onOpenChange: (open: boolean) => void;
   telemetry: DerivedSessionTelemetry;
 }) {
+  const { intl } = useZCodeIntl();
+  const label = (name: string) => intl.formatMessage({ id: "stats." + name });
+  const hit = formatCacheHitFromRate(telemetry.cacheHitRate);
   const [contextMode, setContextMode] = useState<"turn" | "cumulative">("turn");
-  const maxTurnMs = telemetry.turnRows.reduce(
-    (max, row) => Math.max(max, row.totalDurationMs),
-    1,
-  );
+  const tokenLabel = label(contextMode === "turn" ? "input" : "cumulative");
+  const maxTurnMs = telemetry.turnRows.reduce((max, row) => Math.max(max, row.totalDurationMs), 1);
 
   let runningCumulativeTokens = 0;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="zk-prism-surface flex max-h-[82vh] w-[min(96vw,960px)] max-w-none flex-col gap-4 overflow-hidden rounded-2xl p-5">
+      <DialogContent className="zk-inspector zk-prism-surface flex max-h-[82vh] w-[min(96vw,1080px)] max-w-none flex-col gap-3 overflow-y-auto rounded-2xl p-3 sm:p-5">
         <DialogHeader className="flex flex-row flex-wrap items-center justify-between gap-3 pr-8 text-left">
           <div className="space-y-1">
             <DialogTitle className="flex items-center gap-2 text-ui-lg font-semibold text-foreground">
               <Gauge className="size-4 text-zk-cyan" />
-              <span>会话逐轮遥测分析</span>
+              <span>{label("details")}</span>
             </DialogTitle>
             <DialogDescription className="text-ui-sm text-foreground-subtle">
-              共 {telemetry.turnsCount} 轮 · {telemetry.stepsCount} 次模型请求 ·{" "}
-              {telemetry.totalToolCalls} 次工具调用 · {telemetry.totalSubagents} 次子智能体派发
+              {label("loaded")} ·{" "}
+              {intl.formatMessage(
+                { id: "stats.turns" },
+                { turns: telemetry.turnsCount, steps: telemetry.stepsCount },
+              )}{" "}
+              · {label("tools")} {telemetry.totalToolCalls}
             </DialogDescription>
           </div>
-          <div className="inline-flex rounded-lg border border-border bg-surface p-0.5 text-ui-xs">
+          <div
+            role="group"
+            aria-label={label("usage")}
+            className="inline-flex flex-wrap rounded-lg border border-border bg-surface p-0.5 text-ui-sm"
+          >
             <button
               type="button"
+              aria-pressed={contextMode === "turn"}
               onClick={() => setContextMode("turn")}
               className={cn(
                 "rounded-md px-2.5 py-1 transition-colors",
@@ -67,10 +78,11 @@ export const SessionStatsDialog = memo(function SessionStatsDialog({
                   : "text-foreground-subtle hover:text-foreground",
               )}
             >
-              单轮输入
+              {label("input")}
             </button>
             <button
               type="button"
+              aria-pressed={contextMode === "cumulative"}
               onClick={() => setContextMode("cumulative")}
               className={cn(
                 "rounded-md px-2.5 py-1 transition-colors",
@@ -79,31 +91,29 @@ export const SessionStatsDialog = memo(function SessionStatsDialog({
                   : "text-foreground-subtle hover:text-foreground",
               )}
             >
-              累计总量
+              {label("cumulative")}
             </button>
           </div>
         </DialogHeader>
 
-        <div className="min-h-0 flex-1 overflow-auto rounded-xl border border-border/80 bg-background/60">
+        <div className="min-h-44 min-w-0 overflow-auto rounded-xl border border-border/80 bg-background/60">
           {telemetry.turnRows.length === 0 ? (
             <div className="flex h-44 items-center justify-center text-ui-base text-foreground-subtlest">
-              当前会话尚无已完成的遥测轮次
+              {label("empty")}
             </div>
           ) : (
-            <table className="w-full border-collapse text-left text-ui-xs tabular-nums">
+            <table className="zk-turn-table w-full border-collapse text-left text-ui-sm tabular-nums whitespace-nowrap">
               <thead className="sticky top-0 z-10 border-b border-border bg-popover/95 text-foreground-subtlest backdrop-blur-sm">
                 <tr>
-                  <th className="px-3 py-2.5 font-medium">轮次</th>
-                  <th className="px-3 py-2.5 font-medium">模型</th>
-                  <th className="px-3 py-2.5 text-right font-medium">
-                    {contextMode === "turn" ? "输入" : "累计 Token"}
-                  </th>
-                  <th className="px-3 py-2.5 text-right font-medium">输出</th>
-                  <th className="px-3 py-2.5 text-right font-medium">缓存命中</th>
-                  <th className="px-3 py-2.5 text-right font-medium">TTFT</th>
-                  <th className="px-3 py-2.5 text-right font-medium">输出速度</th>
-                  <th className="px-3 py-2.5 font-medium">阶段耗时分布（√ 缩放）</th>
-                  <th className="px-3 py-2.5 text-right font-medium">总用时</th>
+                  <th className="px-2.5 py-2.5 font-medium">{label("turn")}</th>
+                  <th className="px-2.5 py-2.5 font-medium">{label("model")}</th>
+                  <th className="px-2.5 py-2.5 text-right font-medium">{tokenLabel}</th>
+                  <th className="px-2.5 py-2.5 text-right font-medium">{label("output")}</th>
+                  <th className="px-2.5 py-2.5 text-right font-medium">{label("cache")}</th>
+                  <th className="px-2.5 py-2.5 text-right font-medium">TTFT</th>
+                  <th className="px-2.5 py-2.5 text-right font-medium">{label("speed")}</th>
+                  <th className="px-2.5 py-2.5 font-medium">{label("latency")}</th>
+                  <th className="px-2.5 py-2.5 text-right font-medium">{label("duration")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/50">
@@ -129,34 +139,45 @@ export const SessionStatsDialog = memo(function SessionStatsDialog({
 
                   return (
                     <tr key={row.turnId} className="hover:bg-surface/70">
-                      <td className="px-3 py-2.5 font-mono font-medium text-foreground">
+                      <td className="px-2.5 py-2.5 font-mono font-medium text-foreground">
                         #{row.turnIndex}
                         {row.toolCallCount > 0 ? (
-                          <span className="ml-1.5 text-ui-2xs text-foreground-subtlest">
+                          <span className="ml-1.5 text-ui-xs text-foreground-subtlest">
                             {row.toolCallCount}T
                           </span>
                         ) : null}
                       </td>
                       <td
-                        className="max-w-[160px] truncate px-3 py-2.5 font-mono text-foreground-subtle"
+                        className="max-w-40 truncate px-2.5 py-2.5 font-mono text-foreground-subtle"
                         title={row.modelLabel}
                       >
                         {row.modelLabel}
                       </td>
-                      <td className="px-3 py-2.5 text-right font-mono text-foreground-subtle">
-                        {formatCompactTokens(
-                          contextMode === "turn" ? row.inputTokens : runningCumulativeTokens,
-                        )}
+                      <td
+                        data-label={tokenLabel}
+                        className="px-2.5 py-2.5 text-right font-mono text-foreground-subtle"
+                      >
+                        {contextMode === "turn"
+                          ? row.hasInputUsage
+                            ? formatCompactTokens(row.inputTokens)
+                            : "—"
+                          : formatCompactTokens(runningCumulativeTokens)}
                       </td>
-                      <td className="px-3 py-2.5 text-right font-mono text-foreground-subtle">
-                        {formatCompactTokens(row.outputTokens)}
+                      <td
+                        data-label={label("output")}
+                        className="px-2.5 py-2.5 text-right font-mono text-foreground-subtle"
+                      >
+                        {row.hasOutputUsage ? formatCompactTokens(row.outputTokens) : "—"}
                         {row.reasoningTokens > 0 ? (
-                          <span className="ml-1 text-ui-2xs text-zk-indigo">
+                          <span className="ml-1 text-ui-xs text-zk-indigo">
                             +{formatCompactTokens(row.reasoningTokens)}R
                           </span>
                         ) : null}
                       </td>
-                      <td className="px-3 py-2.5 text-right font-mono">
+                      <td
+                        data-label={label("cache")}
+                        className="px-2.5 py-2.5 text-right font-mono"
+                      >
                         {cachePct !== null ? (
                           <span
                             className={cn(
@@ -175,13 +196,19 @@ export const SessionStatsDialog = memo(function SessionStatsDialog({
                           <span className="text-foreground-subtlest">—</span>
                         )}
                       </td>
-                      <td className="px-3 py-2.5 text-right font-mono text-foreground-subtle">
-                        {row.ttftMs ? formatDurationMs(row.ttftMs) : "—"}
+                      <td
+                        data-label="TTFT"
+                        className="px-2.5 py-2.5 text-right font-mono text-foreground-subtle"
+                      >
+                        {row.ttftMs !== null ? formatDurationMs(row.ttftMs) : "—"}
                       </td>
-                      <td className="px-3 py-2.5 text-right font-mono font-medium text-zk-cyan">
+                      <td
+                        data-label={label("speed")}
+                        className="px-2.5 py-2.5 text-right font-mono font-medium text-zk-cyan"
+                      >
                         {tps ? `${tps} tok/s` : "—"}
                       </td>
-                      <td className="min-w-[150px] px-3 py-2.5">
+                      <td className="min-w-40 px-2.5 py-2.5" aria-label={label("latency")}>
                         <div className="h-2 w-full rounded-full bg-surface/80">
                           <div
                             className="flex h-full overflow-hidden rounded-full"
@@ -189,7 +216,7 @@ export const SessionStatsDialog = memo(function SessionStatsDialog({
                           >
                             {segs.ttftPct > 0 ? (
                               <div
-                                className="h-full bg-[#38BDF8]/65"
+                                className="h-full bg-zk-cyan"
                                 style={{ width: `${segs.ttftPct}%` }}
                               />
                             ) : null}
@@ -214,7 +241,10 @@ export const SessionStatsDialog = memo(function SessionStatsDialog({
                           </div>
                         </div>
                       </td>
-                      <td className="px-3 py-2.5 text-right font-mono text-foreground">
+                      <td
+                        data-label={label("duration")}
+                        className="px-2.5 py-2.5 text-right font-mono text-foreground"
+                      >
                         {formatDurationMs(row.totalDurationMs)}
                       </td>
                     </tr>
@@ -223,33 +253,41 @@ export const SessionStatsDialog = memo(function SessionStatsDialog({
               </tbody>
               <tfoot className="sticky bottom-0 border-t border-border bg-popover/95 font-medium text-foreground backdrop-blur-sm">
                 <tr>
-                  <td className="px-3 py-2.5" colSpan={2}>
+                  <td className="px-2.5 py-2.5" colSpan={2}>
                     <span className="inline-flex items-center gap-1.5">
                       <Database className="size-3.5 text-zk-emerald" />
-                      全会话汇总（{telemetry.turnsCount} 轮）
+                      {label("session")}
                     </span>
                   </td>
-                  <td className="px-3 py-2.5 text-right font-mono">
-                    {formatExactTokens(telemetry.inputTokens)}
+                  <td data-label={tokenLabel} className="px-2.5 py-2.5 text-right font-mono">
+                    {formatExactTokens(
+                      contextMode === "turn" ? telemetry.inputTokens : telemetry.totalTokens,
+                    )}
                   </td>
-                  <td className="px-3 py-2.5 text-right font-mono">
+                  <td data-label={label("output")} className="px-2.5 py-2.5 text-right font-mono">
                     {formatExactTokens(telemetry.outputTokens)}
                   </td>
-                  <td className="px-3 py-2.5 text-right font-mono text-zk-emerald">
-                    {formatCacheHitFromRate(telemetry.cacheHitRate, 1) ?? "0"}%
+                  <td
+                    data-label={label("cache")}
+                    className="px-2.5 py-2.5 text-right font-mono text-zk-emerald"
+                  >
+                    {hit === null ? "—" : hit + "%"}
                   </td>
-                  <td className="px-3 py-2.5 text-right font-mono">
-                    {telemetry.avgTtftMs ? formatDurationMs(telemetry.avgTtftMs) : "—"}
+                  <td data-label="TTFT" className="px-2.5 py-2.5 text-right font-mono">
+                    {telemetry.avgTtftMs !== null ? formatDurationMs(telemetry.avgTtftMs) : "—"}
                   </td>
-                  <td className="px-3 py-2.5 text-right font-mono text-zk-cyan">
+                  <td
+                    data-label={label("speed")}
+                    className="px-2.5 py-2.5 text-right font-mono text-zk-cyan"
+                  >
                     {formatTps(telemetry.avgTokensPerSecond)
                       ? `${formatTps(telemetry.avgTokensPerSecond)} tok/s`
                       : "—"}
                   </td>
-                  <td className="px-3 py-2.5 text-ui-2xs text-foreground-subtlest">
+                  <td className="px-2.5 py-2.5 text-ui-xs text-foreground-subtlest">
                     <span className="inline-flex flex-wrap items-center gap-2.5">
                       <span className="inline-flex items-center gap-1">
-                        <span className="size-1.5 rounded-full bg-[#38BDF8]/70" />
+                        <span className="size-1.5 rounded-full bg-zk-cyan" />
                         TTFT
                       </span>
                       <span className="inline-flex items-center gap-1">
@@ -260,10 +298,16 @@ export const SessionStatsDialog = memo(function SessionStatsDialog({
                         <span className="size-1.5 rounded-full bg-zk-amber" />
                         Tool
                       </span>
+                      <span className="inline-flex items-center gap-1">
+                        <span className="size-1.5 rounded-full bg-foreground-subtlest/35" />
+                        {label("other")}
+                      </span>
                     </span>
                   </td>
-                  <td className="px-3 py-2.5 text-right font-mono">
-                    {formatDurationMs(telemetry.totalLlmMs + telemetry.totalToolMs)}
+                  <td data-label={label("duration")} className="px-2.5 py-2.5 text-right font-mono">
+                    {formatDurationMs(
+                      telemetry.turnRows.reduce((sum, row) => sum + row.totalDurationMs, 0),
+                    )}
                   </td>
                 </tr>
               </tfoot>
@@ -275,25 +319,24 @@ export const SessionStatsDialog = memo(function SessionStatsDialog({
           <div className="flex flex-wrap items-center gap-4">
             <span className="inline-flex items-center gap-1">
               <Zap className="size-3.5 text-zk-cyan" />
-              缓存读取已节省{" "}
+              {label("read")}
               <strong className="font-mono text-zk-emerald">
                 {formatExactTokens(telemetry.cacheReadTokens)}
               </strong>{" "}
-              输入 Token
+              tok
             </span>
             <span className="inline-flex items-center gap-1">
               <Clock className="size-3.5 text-zk-amber" />
-              模型 {formatDurationMs(telemetry.totalLlmMs)} · 工具{" "}
+              {label("modelTime")} {formatDurationMs(telemetry.totalLlmMs)} · {label("tools")}{" "}
               {formatDurationMs(telemetry.totalToolMs)}
             </span>
             {telemetry.totalSubagents > 0 ? (
               <span className="inline-flex items-center gap-1">
                 <Layers className="size-3.5 text-zk-indigo" />
-                子智能体协作 {telemetry.totalSubagents} 次
+                {label("agents")} {telemetry.totalSubagents}
               </span>
             ) : null}
           </div>
-          <span className="font-mono">ZkaliCode Telemetry Engine</span>
         </div>
       </DialogContent>
     </Dialog>

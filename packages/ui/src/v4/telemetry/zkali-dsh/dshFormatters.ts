@@ -121,6 +121,8 @@ export function computeLatencySegments(input: {
 
 export interface DerivedTurnStatRow {
   turnIndex: number;
+  hasInputUsage: boolean;
+  hasOutputUsage: boolean;
   turnId: string;
   state: TurnHeaderRow["state"];
   startedAt: number;
@@ -281,7 +283,6 @@ export function deriveSessionTelemetry(
   let totalToolCalls = 0;
   let totalSubagents = 0;
   let latestTps: number | null = null;
-  let latestCacheHitRate: number | null = null;
   const turnRows: DerivedTurnStatRow[] = [];
 
   headers.forEach((header, idx) => {
@@ -294,8 +295,7 @@ export function deriveSessionTelemetry(
     const reasonTok = resolved?.reasoningTokens ?? 0;
     const cacheRead = resolved?.cacheReadTokens ?? 0;
     const cacheWrite = resolved?.cacheWriteTokens ?? 0;
-    const uncached =
-      resolved?.uncachedInputTokens ?? Math.max(0, inTok - cacheRead - cacheWrite);
+    const uncached = resolved?.uncachedInputTokens ?? Math.max(0, inTok - cacheRead - cacheWrite);
     const totalDurationMs =
       header.activeMs ??
       (header.endedAt !== undefined ? Math.max(0, header.endedAt - header.startedAt) : 0);
@@ -319,23 +319,23 @@ export function deriveSessionTelemetry(
       totalDecodeMs += decodeMs;
       totalDecodeOutput += outTok;
     }
-    if (resolved?.ttftMs !== undefined && resolved.ttftMs > 0) {
+    if (resolved?.ttftMs !== undefined && resolved.ttftMs >= 0) {
       ttftSum += resolved.ttftMs;
       ttftCount += 1;
     }
     if (resolved?.tokensPerSecond !== undefined && resolved.tokensPerSecond > 0) {
       latestTps = resolved.tokensPerSecond;
     }
-    if (resolved?.cacheHitRate !== undefined && resolved.cacheHitRate !== null) {
-      latestCacheHitRate = resolved.cacheHitRate;
-    }
 
-    const modelLabel = resolved?.providerId && resolved?.modelId
-      ? `${resolved.providerId}/${resolved.modelId}`
-      : (resolved?.modelId ?? fallbackModel ?? "—");
+    const modelLabel =
+      resolved?.providerId && resolved?.modelId
+        ? `${resolved.providerId}/${resolved.modelId}`
+        : (resolved?.modelId ?? fallbackModel ?? "—");
 
     turnRows.push({
       turnIndex: idx + 1,
+      hasInputUsage: header.turnMetrics?.inputTokens !== undefined,
+      hasOutputUsage: (header.turnMetrics?.outputTokens ?? header.outputTokens) !== undefined,
       turnId: header.turnId,
       state: header.state,
       startedAt: header.startedAt,
@@ -374,8 +374,11 @@ export function deriveSessionTelemetry(
     effInput > 0
       ? Math.min(1, Math.max(0, effCacheRead / effInput))
       : (snapshotCache?.hitRate ?? null);
-  const effLatestCacheHit =
-    latestCacheHitRate ?? snapshotCache?.latestHitRate ?? sessionCacheHitRate;
+  // 最近一轮可能尚未返回用量，不能将上一轮或会话累计当作本轮数据。
+  const lastTurn = turnRows.at(-1);
+  const effLatestCacheHit = lastTurn
+    ? lastTurn.cacheHitRate
+    : (snapshotCache?.latestHitRate ?? null);
 
   const avgTps =
     totalDecodeMs > 0 && totalDecodeOutput > 0
@@ -386,7 +389,9 @@ export function deriveSessionTelemetry(
   const contextUsed = ctx?.usedTokens ?? 0;
   const contextMax = ctx?.maxTokens ?? null;
   const contextPercent =
-    contextMax && contextMax > 0 ? Math.min(100, Math.round((contextUsed / contextMax) * 100)) : null;
+    contextMax && contextMax > 0
+      ? Math.min(100, Math.round((contextUsed / contextMax) * 100))
+      : null;
 
   const contextBreakdown = (ctx?.breakdown ?? []).map((item) => ({
     key: item.source,
@@ -395,7 +400,7 @@ export function deriveSessionTelemetry(
 
   return {
     turnsCount: headers.length,
-    stepsCount: Math.max(stepsCount, headers.length),
+    stepsCount,
     totalTokens: effInput + effOutput,
     inputTokens: effInput,
     uncachedInputTokens: effUncached,
@@ -406,7 +411,7 @@ export function deriveSessionTelemetry(
     cacheHitRate: sessionCacheHitRate,
     latestCacheHitRate: effLatestCacheHit,
     avgTokensPerSecond: avgTps,
-    latestTokensPerSecond: latestTps,
+    latestTokensPerSecond: lastTurn?.tokensPerSecond ?? null,
     avgTtftMs: ttftCount > 0 ? Math.round(ttftSum / ttftCount) : null,
     totalLlmMs,
     totalToolMs,

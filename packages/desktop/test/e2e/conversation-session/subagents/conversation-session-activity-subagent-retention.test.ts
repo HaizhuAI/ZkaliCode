@@ -84,8 +84,27 @@ describe("Activity Subagent retention candidate", () => {
     expect((await $$(`${panel} [data-activity-result]`)).length).toBe(0);
     expect(await $(trigger).getText()).toMatch(/Completed|已完成/);
     expect(await $(`${trigger} [data-status-capsule-secondary]`).getText()).toBe("1");
-    await browser.keys("Escape");
+    await $('[data-testid="activity-subagent-directory"]').click();
+    const directory = '[data-testid="subagent-directory"]';
+    const endedRows = `${directory} [data-directory-group="ended"] [data-child-status]`;
+    await browser.waitUntil(async () => (await $$(endedRows).length) === 2, {
+      timeout: 30000,
+      timeoutMsg: "目录必须同时包含已停止和已完成的子会话",
+    });
+    await $(`${directory} [data-scope="running"]`).click();
+    expect(await $$(endedRows).length).toBe(0);
+    await $(`${directory} [data-scope="ended"]`).click();
+    expect(await $$(endedRows).length).toBe(2);
+    await $(`${directory} [data-scope="all"]`).click();
     await waitForV4AssistantMessageContaining("E2E_ACTIVITY_SUBAGENT_CLEARED", 60000);
+    await $('[data-testid="zkalicode-dock-usage-pill"]').click();
+    const latest = $('[data-usage-scope="latest"]');
+    await latest.waitForClickable({ timeout: 10000 });
+    await latest.click();
+    expect(await latest.getAttribute("aria-pressed")).toBe("true");
+    await $('[data-usage-scope="session"]').click();
+    expect(await latest.getAttribute("aria-pressed")).toBe("false");
+    await browser.keys("Escape");
     const clearedCount = (await getV4Messages()).filter(
       (row) => row.role === "assistant" && row.text.includes("E2E_ACTIVITY_SUBAGENT_CLEARED"),
     ).length;
