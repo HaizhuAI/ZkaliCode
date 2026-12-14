@@ -107,8 +107,10 @@ function drawStormHillOverlay(
 
   // 2. 草坡微风花粉与蒲公英发光微粒
   for (const p of particles) {
-    const px = ((p.x + t * p.vx + Math.sin(t * 0.7 + p.phase) * 0.018) % 1.08 + 1.08) % 1.08 - 0.04;
-    const py = ((p.y + t * p.vy + Math.sin(t * 1.15 + p.phase) * 0.022) % 1.08 + 1.08) % 1.08 - 0.04;
+    const px =
+      ((((p.x + t * p.vx + Math.sin(t * 0.7 + p.phase) * 0.018) % 1.08) + 1.08) % 1.08) - 0.04;
+    const py =
+      ((((p.y + t * p.vy + Math.sin(t * 1.15 + p.phase) * 0.022) % 1.08) + 1.08) % 1.08) - 0.04;
     const flicker = 0.55 + 0.45 * Math.sin(t * 1.9 + p.phase);
     const x = px * w;
     const y = py * h;
@@ -161,8 +163,8 @@ function drawCyberRainOverlay(
 
   ctx.lineCap = "round";
   for (const p of particles) {
-    const px = ((p.x + t * p.vx) % 1.1 + 1.1) % 1.1 - 0.05;
-    const py = ((p.y + t * p.vy) % 1.12 + 1.12) % 1.12 - 0.06;
+    const px = ((((p.x + t * p.vx) % 1.1) + 1.1) % 1.1) - 0.05;
+    const py = ((((p.y + t * p.vy) % 1.12) + 1.12) % 1.12) - 0.06;
     const x = px * w;
     const y = py * h;
     const dx = p.vx * p.size * 1.8;
@@ -199,8 +201,9 @@ function drawAlpineDawnOverlay(
   }
   // 细微晨光雪尘/露珠粒子
   for (const p of particles) {
-    const px = ((p.x + t * p.vx + Math.sin(t * 0.5 + p.phase) * 0.015) % 1.05 + 1.05) % 1.05 - 0.025;
-    const py = ((p.y + t * p.vy) % 1.05 + 1.05) % 1.05 - 0.025;
+    const px =
+      ((((p.x + t * p.vx + Math.sin(t * 0.5 + p.phase) * 0.015) % 1.05) + 1.05) % 1.05) - 0.025;
+    const py = ((((p.y + t * p.vy) % 1.05) + 1.05) % 1.05) - 0.025;
     const twinkle = 0.45 + 0.55 * Math.sin(t * 1.4 + p.phase);
     ctx.fillStyle = `hsla(${p.hue}, 85%, 94%, ${p.alpha * twinkle})`;
     ctx.beginPath();
@@ -247,9 +250,27 @@ function drawAuroraVeilScene(
   // 三层有机波动极光光幕
   ctx.globalCompositeOperation = isLight ? "multiply" : "screen";
   const ribbons = [
-    { yBase: 0.36, amp: 0.08, freq: 2.2, speed: 0.28, color: isLight ? "rgba(11, 122, 94, 0.16)" : "rgba(16, 163, 127, 0.32)" },
-    { yBase: 0.44, amp: 0.095, freq: 1.7, speed: -0.22, color: isLight ? "rgba(3, 105, 161, 0.14)" : "rgba(56, 189, 248, 0.26)" },
-    { yBase: 0.31, amp: 0.07, freq: 2.8, speed: 0.19, color: isLight ? "rgba(79, 70, 229, 0.12)" : "rgba(129, 140, 248, 0.22)" },
+    {
+      yBase: 0.36,
+      amp: 0.08,
+      freq: 2.2,
+      speed: 0.28,
+      color: isLight ? "rgba(11, 122, 94, 0.16)" : "rgba(16, 163, 127, 0.32)",
+    },
+    {
+      yBase: 0.44,
+      amp: 0.095,
+      freq: 1.7,
+      speed: -0.22,
+      color: isLight ? "rgba(3, 105, 161, 0.14)" : "rgba(56, 189, 248, 0.26)",
+    },
+    {
+      yBase: 0.31,
+      amp: 0.07,
+      freq: 2.8,
+      speed: 0.19,
+      color: isLight ? "rgba(79, 70, 229, 0.12)" : "rgba(129, 140, 248, 0.22)",
+    },
   ];
   for (let r = 0; r < ribbons.length; r++) {
     const band = ribbons[r]!;
@@ -269,7 +290,12 @@ function drawAuroraVeilScene(
     ctx.lineTo(0, h);
     ctx.closePath();
 
-    const grad = ctx.createLinearGradient(0, band.yBase * h - h * 0.16, 0, band.yBase * h + h * 0.38);
+    const grad = ctx.createLinearGradient(
+      0,
+      band.yBase * h - h * 0.16,
+      0,
+      band.yBase * h + h * 0.38,
+    );
     grad.addColorStop(0, "rgba(0,0,0,0)");
     grad.addColorStop(0.35, band.color);
     grad.addColorStop(1, "rgba(0,0,0,0)");
@@ -336,13 +362,18 @@ function drawAbyssalCausticsScene(
 
   // 上升生物冷光微粒
   for (const p of particles) {
-    const px = ((p.x + Math.sin(t * 0.45 + p.phase) * 0.025) % 1 + 1) % 1;
-    const py = ((p.y + t * p.vy) % 1.06 + 1.06) % 1.06 - 0.03;
+    const px = (((p.x + Math.sin(t * 0.45 + p.phase) * 0.025) % 1) + 1) % 1;
+    const py = ((((p.y + t * p.vy) % 1.06) + 1.06) % 1.06) - 0.03;
     const pulse = 0.45 + 0.55 * Math.sin(t * 1.8 + p.phase);
     const x = px * w;
     const y = py * h;
     const glow = ctx.createRadialGradient(x, y, 0, x, y, p.size * 4);
-    glow.addColorStop(0, isLight ? `rgba(3, 105, 161, ${p.alpha * pulse * 0.45})` : `rgba(103, 232, 249, ${p.alpha * pulse * 0.78})`);
+    glow.addColorStop(
+      0,
+      isLight
+        ? `rgba(3, 105, 161, ${p.alpha * pulse * 0.45})`
+        : `rgba(103, 232, 249, ${p.alpha * pulse * 0.78})`,
+    );
     glow.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = glow;
     ctx.beginPath();
@@ -366,9 +397,27 @@ function drawObsidianNebulaScene(
   ctx.save();
   ctx.globalCompositeOperation = isLight ? "multiply" : "screen";
   const clouds = [
-    { x: 0.28, y: 0.36, r: 0.44, speed: 0.16, color: isLight ? "rgba(11, 122, 94, 0.13)" : "rgba(16, 163, 127, 0.24)" },
-    { x: 0.72, y: 0.42, r: 0.48, speed: -0.14, color: isLight ? "rgba(79, 70, 229, 0.12)" : "rgba(129, 140, 248, 0.22)" },
-    { x: 0.52, y: 0.72, r: 0.42, speed: 0.12, color: isLight ? "rgba(3, 105, 161, 0.11)" : "rgba(56, 189, 248, 0.19)" },
+    {
+      x: 0.28,
+      y: 0.36,
+      r: 0.44,
+      speed: 0.16,
+      color: isLight ? "rgba(11, 122, 94, 0.13)" : "rgba(16, 163, 127, 0.24)",
+    },
+    {
+      x: 0.72,
+      y: 0.42,
+      r: 0.48,
+      speed: -0.14,
+      color: isLight ? "rgba(79, 70, 229, 0.12)" : "rgba(129, 140, 248, 0.22)",
+    },
+    {
+      x: 0.52,
+      y: 0.72,
+      r: 0.42,
+      speed: 0.12,
+      color: isLight ? "rgba(3, 105, 161, 0.11)" : "rgba(56, 189, 248, 0.19)",
+    },
   ];
   for (let i = 0; i < clouds.length; i++) {
     const c = clouds[i]!;
@@ -426,24 +475,20 @@ export const LiveWallpaperCanvas = memo(function LiveWallpaperCanvas({
     let lastNow = 0;
     let elapsedSec = 12; // 非零初值，保证首帧即为饱满动态构图
 
-    const syncSize = () => {
-      const rect = canvas.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) return null;
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-      const targetW = Math.max(1, Math.round(rect.width * dpr));
-      const targetH = Math.max(1, Math.round(rect.height * dpr));
-      if (canvas.width !== targetW || canvas.height !== targetH) {
-        canvas.width = targetW;
-        canvas.height = targetH;
-      }
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      return { w: rect.width, h: rect.height };
-    };
-
+    // 每帧读取布局会迫使浏览器同步计算几何信息；仅在尺寸或像素比例改变时调整画布。
+    let w = 0;
+    let h = 0;
+    let scale = 0;
     const drawFrame = (t: number) => {
-      const dims = syncSize();
-      if (!dims) return;
-      const { w, h } = dims;
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      if (scale !== dpr) {
+        scale = dpr;
+        const targetW = Math.max(1, Math.round(w * dpr));
+        const targetH = Math.max(1, Math.round(h * dpr));
+        if (canvas.width !== targetW) canvas.width = targetW;
+        if (canvas.height !== targetH) canvas.height = targetH;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
       ctx.clearRect(0, 0, w, h);
 
       switch (effect) {
@@ -489,7 +534,7 @@ export const LiveWallpaperCanvas = memo(function LiveWallpaperCanvas({
         rafId = 0;
       }
       lastNow = 0;
-      if (!disposed && !document.hidden) {
+      if (!disposed && !document.hidden && w > 0 && h > 0) {
         drawFrame(elapsedSec);
         const effectiveSpeed = reducedMotionMq.matches ? 0 : motionSpeed;
         if (effectiveSpeed > 0) {
@@ -498,11 +543,16 @@ export const LiveWallpaperCanvas = memo(function LiveWallpaperCanvas({
       }
     };
 
-    const resizeObserver = new ResizeObserver(restart);
+    const resizeObserver = new ResizeObserver(([entry]) => {
+      if (!entry || disposed) return;
+      w = entry.contentRect.width;
+      h = entry.contentRect.height;
+      scale = 0;
+      restart();
+    });
     resizeObserver.observe(canvas);
     document.addEventListener("visibilitychange", restart);
     reducedMotionMq.addEventListener("change", restart);
-    restart();
 
     return () => {
       disposed = true;

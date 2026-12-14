@@ -1,11 +1,86 @@
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState, type CSSProperties } from "react";
 import { useZCodeStore } from "@/store/StoreProvider.js";
 import { LiveWallpaperCanvas } from "./LiveWallpaperCanvas.js";
 import {
   resolveCustomWallpaperObjectUrl,
   type CustomWallpaperMediaKind,
 } from "./customMediaStorage.js";
+import type { WallpaperMotionSpeed } from "./customTheme.js";
 import { CUSTOM_WALLPAPER_ID, findWallpaper } from "./wallpapers.js";
+
+function CustomWallpaperMedia({
+  mediaId,
+  motionSpeed,
+  style,
+}: {
+  mediaId: string;
+  motionSpeed: WallpaperMotionSpeed;
+  style: CSSProperties;
+}) {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [media, setMedia] = useState<{
+    url: string;
+    kind: CustomWallpaperMediaKind;
+  } | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    let url: string | undefined;
+    void resolveCustomWallpaperObjectUrl(mediaId).then((result) => {
+      if (!result) return;
+      // 快速切换时读取可能晚于卸载完成，此时也要释放本次读取产生的 URL。
+      if (cancelled) {
+        URL.revokeObjectURL(result.url);
+        return;
+      }
+      url = result.url;
+      setMedia(result);
+    });
+    return () => {
+      cancelled = true;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [mediaId]);
+
+  // 仅由本效果控制播放。原生 autoplay 可能在加载完成后再次启动已暂停的视频。
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || media?.kind !== "video") return;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const syncPlayback = () => {
+      if (document.hidden || reducedMotion.matches || motionSpeed === 0) {
+        video.pause();
+        return;
+      }
+      video.playbackRate = motionSpeed;
+      void video.play().catch(() => {});
+    };
+    document.addEventListener("visibilitychange", syncPlayback);
+    reducedMotion.addEventListener("change", syncPlayback);
+    syncPlayback();
+    return () => {
+      document.removeEventListener("visibilitychange", syncPlayback);
+      reducedMotion.removeEventListener("change", syncPlayback);
+      video.pause();
+    };
+  }, [media, motionSpeed]);
+
+  if (!media) return null;
+  const className = "h-full w-full object-cover";
+  return media.kind === "video" ? (
+    <video
+      ref={videoRef}
+      src={media.url}
+      loop
+      muted
+      playsInline
+      className={className}
+      style={style}
+    />
+  ) : (
+    <img src={media.url} alt="" draggable={false} className={className} style={style} />
+  );
+}
 
 /**
  * 全局 / 视口级沉浸动态壁纸层：
@@ -20,70 +95,21 @@ export const ZkaliWallpaperLayer = memo(function ZkaliWallpaperLayer({
 }) {
   const settings = useZCodeStore((state) => state.wallpaperSettings);
   const resolvedTheme = useZCodeStore((state) => state.resolvedTheme);
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const [customResolved, setCustomResolved] = useState<{
-    id: string;
-    url: string;
-    kind: CustomWallpaperMediaKind;
-  } | null>(null);
-
   const isCustom = settings.id === CUSTOM_WALLPAPER_ID;
   const shouldRender =
     settings.enabled &&
-    (scope === "viewport"
-      ? settings.sidebarStyle === "matte"
-      : settings.sidebarStyle === "glass");
-
-  useEffect(() => {
-    if (!shouldRender || !isCustom || !settings.customMediaId) {
-      setCustomResolved(null);
-      return;
-    }
-    let cancelled = false;
-    const mediaId = settings.customMediaId;
-    void resolveCustomWallpaperObjectUrl(mediaId).then((result) => {
-      if (cancelled) return;
-      if (result) {
-        setCustomResolved({ id: mediaId, url: result.url, kind: result.kind });
-      } else {
-        setCustomResolved(null);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [isCustom, settings.customMediaId, shouldRender]);
-
-  // 同步视频播放速率与静止暂停控制（尊重 prefers-reduced-motion）
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduced || settings.motionSpeed === 0) {
-      video.pause();
-      return;
-    }
-    video.playbackRate = settings.motionSpeed;
-    void video.play().catch(() => {});
-  }, [customResolved?.url, settings.motionSpeed]);
+    (scope === "viewport" ? settings.sidebarStyle === "matte" : settings.sidebarStyle === "glass");
 
   if (!shouldRender) return null;
 
   const wallpaper = findWallpaper(settings.id);
   const isLight = resolvedTheme === "light";
-  const mediaFilter = settings.blurPx > 0 ? `blur(${settings.blurPx}px)` : undefined;
-  const mediaScale = settings.blurPx > 0 ? "scale(1.06)" : undefined;
-
-  const customVideoUrl =
-    isCustom && customResolved?.kind === "video" ? customResolved.url : null;
-  const customImageUrl =
-    isCustom && customResolved?.kind === "image"
-      ? customResolved.url
-      : isCustom
-        ? settings.customDataUrl
-        : null;
-
-  const builtInImageUrl = !isCustom ? wallpaper?.url : null;
+  const mediaStyle = {
+    backgroundColor: isLight ? "#f4f6f9" : (wallpaper?.baseColor ?? "#0b0e14"),
+    filter: settings.blurPx > 0 ? `blur(${settings.blurPx}px)` : undefined,
+    transform: settings.blurPx > 0 ? "scale(1.06)" : undefined,
+  };
+  const imageUrl = isCustom ? settings.customDataUrl : wallpaper?.url;
   const liveEffect = !isCustom ? wallpaper?.liveEffect : undefined;
   const scrimAlpha = Math.max(0, Math.min(0.95, settings.scrimPercent / 100));
 
@@ -95,24 +121,16 @@ export const ZkaliWallpaperLayer = memo(function ZkaliWallpaperLayer({
       aria-hidden="true"
     >
       {/* 1. 底层静态/风景底图或用户导入的本地循环视频 */}
-      {customVideoUrl ? (
-        <video
-          ref={videoRef}
-          src={customVideoUrl}
-          autoPlay
-          loop
-          muted
-          playsInline
-          className="h-full w-full object-cover"
-          style={{
-            backgroundColor: isLight ? "#f4f6f9" : "#0b0e14",
-            filter: mediaFilter,
-            transform: mediaScale,
-          }}
+      {isCustom && settings.customMediaId ? (
+        <CustomWallpaperMedia
+          key={settings.customMediaId}
+          mediaId={settings.customMediaId}
+          motionSpeed={settings.motionSpeed}
+          style={mediaStyle}
         />
-      ) : customImageUrl || builtInImageUrl ? (
+      ) : imageUrl ? (
         <img
-          src={customImageUrl ?? builtInImageUrl ?? undefined}
+          src={imageUrl}
           alt=""
           draggable={false}
           className={
@@ -120,11 +138,7 @@ export const ZkaliWallpaperLayer = memo(function ZkaliWallpaperLayer({
               ? "zk-wallpaper-ambient-drift h-full w-full object-cover"
               : "h-full w-full object-cover"
           }
-          style={{
-            backgroundColor: isLight ? "#f4f6f9" : (wallpaper?.baseColor ?? "#0b0e14"),
-            filter: mediaFilter,
-            transform: mediaScale,
-          }}
+          style={mediaStyle}
         />
       ) : null}
 

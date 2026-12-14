@@ -2,7 +2,7 @@
  * 本地自定义壁纸媒体库（IndexedDB 持久化）：
  * - 同时支持静态图片（PNG / JPG / WebP / GIF / AVIF / SVG）与循环动态视频（MP4 / WebM）
  * - 单文件放宽至 50MB，彻底摆脱 localStorage 5MB 配额限制
- * - 导入时自动生成轻量 16:9 缩略图 Data URL，画廊秒开；播放时按需创建并缓存 ObjectURL
+ * - 导入时生成轻量 16:9 缩略图 Data URL；仅为正在展示的媒体创建 Object URL
  */
 
 export type CustomWallpaperMediaKind = "image" | "video";
@@ -28,7 +28,6 @@ const MAX_MEDIA_BYTES = 50 * 1024 * 1024;
 const THUMB_MAX_WIDTH = 420;
 const THUMB_MAX_HEIGHT = 236;
 
-const objectUrlCache = new Map<string, string>();
 let dbPromise: Promise<IDBDatabase> | null = null;
 
 function openMediaDb(): Promise<IDBDatabase> {
@@ -182,9 +181,6 @@ export async function saveCustomWallpaperMedia(file: File): Promise<CustomWallpa
     tx.onerror = () => reject(tx.error ?? new Error("IndexedDB write failed"));
   });
 
-  const cached = URL.createObjectURL(file);
-  objectUrlCache.set(record.id, cached);
-
   const { blob: _blob, ...meta } = record;
   return meta;
 }
@@ -209,6 +205,7 @@ export async function listCustomWallpaperMedia(): Promise<CustomWallpaperMediaMe
   }
 }
 
+/** 每次读取的 URL 由调用方独占并释放。全局缓存会一直持有所有浏览过的原始媒体。 */
 export async function resolveCustomWallpaperObjectUrl(
   id: string,
 ): Promise<{ url: string; kind: CustomWallpaperMediaKind } | null> {
@@ -221,23 +218,13 @@ export async function resolveCustomWallpaperObjectUrl(
       req.onerror = () => reject(req.error ?? new Error("IndexedDB read failed"));
     });
     if (!record) return null;
-    let url = objectUrlCache.get(id);
-    if (!url) {
-      url = URL.createObjectURL(record.blob);
-      objectUrlCache.set(id, url);
-    }
-    return { url, kind: record.kind };
+    return { url: URL.createObjectURL(record.blob), kind: record.kind };
   } catch {
     return null;
   }
 }
 
 export async function deleteCustomWallpaperMedia(id: string): Promise<void> {
-  const cached = objectUrlCache.get(id);
-  if (cached) {
-    URL.revokeObjectURL(cached);
-    objectUrlCache.delete(id);
-  }
   try {
     const db = await openMediaDb();
     await new Promise<void>((resolve, reject) => {
