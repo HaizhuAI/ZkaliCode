@@ -1,3 +1,4 @@
+import { ZCODE_DATA_DIR_NAME } from "@zcode/shared/runtime-env";
 import { ZCODE_PREINSTALLED_TOOLS_AVAILABLE_ENV } from "@zcode/shared/preinstalled-tools";
 import {
   createRemoteProjectService,
@@ -547,7 +548,6 @@ import {
 import { createProviderProvisioningTarget } from "./model-provider/providerProvisioningTarget.js";
 import { IProviderProvisioningTargetService } from "./model-provider/providerProvisioning.js";
 import { buildOffPeakModelSelectionView } from "./model-provider/offPeakModelSelectionView.js";
-import { seedZkaliOpencodeZenProvider, watchZkaliOpencodeZenPool } from "./model-provider/zkaliOpencodeZenSeed.js";
 import { seedZkaliAllinProvider, watchZkaliAllinGw } from "./model-provider/zkaliAllinSeed.js";
 import { resolveClientConfigPlatform } from "./runtime-tools/clientPlatform.js";
 import {
@@ -1214,7 +1214,7 @@ export { isOfficialCuaPluginEnabledForWorkspace };
 
 export function hasGlobalCliZCodeCuaServer(env: NodeJS.ProcessEnv = process.env): boolean {
   const home = env.HOME?.trim() || homedir();
-  const configPath = join(home, ".zcode", "cli", "config.json");
+  const configPath = join(home, ZCODE_DATA_DIR_NAME, "cli", "config.json");
   let parsed: unknown;
   try {
     parsed = JSON.parse(readFileSync(configPath, "utf8"));
@@ -3388,26 +3388,6 @@ export function createLocalServices(options: {
         configRevision: snapshot.sourceRevisions.config,
         providerCount: snapshot.registry.providers.length,
       });
-      // zkali OpenCodeZen 免费号池：号池网关存活时把本机 OpenAI 兼容端点
-      // 幂等注册为 personal Provider；网关可能晚于 providerRuntime 拉起，
-      // 未运行时按间隔重试，并对号池配置/状态文件挂 watcher（设置页启停即重 seed）。
-      void seedZkaliOpencodeZenProvider({
-        configService: providerRuntime.configService,
-        logger: {
-          info: (msg, meta) => log.info(msg, meta),
-          warn: (msg, meta) => log.warn(msg, meta),
-        },
-      }).catch((error: unknown) => {
-        log.warn("OpenCodeZen 号池 Provider 注册失败", { error: String(error) });
-      });
-      watchZkaliOpencodeZenPool({
-        configService: providerRuntime.configService,
-        logger: {
-          info: (msg, meta) => log.info(msg, meta),
-          warn: (msg, meta) => log.warn(msg, meta),
-        },
-      });
-      // zkali Allin 聚合网关：同号池机制，注册「Allin 聚合网关」Provider。
       void seedZkaliAllinProvider({
         configService: providerRuntime.configService,
         logger: {

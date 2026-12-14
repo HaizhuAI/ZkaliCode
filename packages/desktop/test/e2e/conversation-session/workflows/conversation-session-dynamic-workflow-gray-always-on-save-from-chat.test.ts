@@ -312,7 +312,7 @@ describe("动态工作流 · 从对话保存", () => {
     await setName(NAME);
     await waitForText(overwrite, "本项目已有同名工作流", "切作用域前的覆盖警告没出现");
     await chooseScope("全局");
-    await waitForText(consequence, `~/.zcode/workflows/${NAME}.dwf.ts`, "全局档路径不对");
+    await waitForText(consequence, `~/.zkalicode/workflows/${NAME}.dwf.ts`, "全局档路径不对");
     await waitForText(consequence, "本项目里已有同名工作流，在这里会遮蔽它", "全局档没说遮蔽");
     await chooseScope("项目");
 

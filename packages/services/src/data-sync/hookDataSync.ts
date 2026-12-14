@@ -1,3 +1,4 @@
+import { ZCODE_DATA_DIR_NAME } from "@zcode/shared/runtime-env";
 import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
 import type {
@@ -35,9 +36,9 @@ interface HookEntry {
   index: number;
 }
 
-/** 只同步用户级 `~/.zcode/cli/config.json` 的 hooks；`~/.agents`、`~/.claude` 下的只读来源不读。 */
+/** 只同步用户级 `~/.zkalicode/cli/config.json` 的 hooks；`~/.agents`、`~/.claude` 下的只读来源不读。 */
 function userConfigPath(): string {
-  return join(resolveUserHomeDir(), ".zcode", "cli", "config.json");
+  return join(resolveUserHomeDir(), ZCODE_DATA_DIR_NAME, "cli", "config.json");
 }
 
 function sha256(value: string): string {

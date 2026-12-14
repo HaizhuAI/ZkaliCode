@@ -39,12 +39,12 @@ const APP_CANARY_CONTENT = "CDD01_APP_DATA_CANARY\n";
 const PROJECT_CANARY_CONTENT = "CDD01_PROJECT_DATA_CANARY\n";
 const paths = getE2EAppDataPaths();
 const customDataBaseDir = join(paths.homeDir, "cdd01-custom-data-root");
-const customAppDataDir = join(customDataBaseDir, ".zcode", "v2");
+const customAppDataDir = join(customDataBaseDir, ".zkalicode", "v2");
 const oldTasksIndex = join(paths.appDataDir, "tasks-index.sqlite");
 const customTasksIndex = join(customAppDataDir, "tasks-index.sqlite");
 const bootstrapSettingsFile = join(paths.appDataDir, "setting.json");
-const cliDatabase = join(paths.homeDir, ".zcode", "cli", "db", "db.sqlite");
-const customCliRoot = join(customDataBaseDir, ".zcode", "cli");
+const cliDatabase = join(paths.homeDir, ".zkalicode", "cli", "db", "db.sqlite");
+const customCliRoot = join(customDataBaseDir, ".zkalicode", "cli");
 const projectCanary = join(paths.workspace, ".zcode", "e2e-cdd01-project-canary.txt");
 
 describe("CDD01：修改数据存储路径后原任务仍可继续", () => {

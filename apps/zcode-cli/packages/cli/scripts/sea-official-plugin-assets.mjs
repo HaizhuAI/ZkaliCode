@@ -344,7 +344,6 @@ export const officialSeaPlugins = [
       "scripts/cmd-journal.mjs",
       "scripts/zkali-toolbox.mjs",
       "scripts/zkali-bootscope.mjs",
-      "scripts/zkali-opencodezen-pool.mjs",
       "scripts/zkali-allin-gw.mjs",
       "scripts/lib/path-probe.mjs",
       "scripts/lib/crypto-payload.mjs",

@@ -440,7 +440,7 @@ describe("desktop e2e process cleanup", () => {
         pid: 101,
       },
       {
-        command: "node.exe --config=C:/e2e/shards/current/.zcode/cli/config.json",
+        command: "node.exe --config=C:/e2e/shards/current/.zkalicode/cli/config.json",
         parentPid: 101,
         pid: 102,
       },

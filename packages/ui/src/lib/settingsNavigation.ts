@@ -28,7 +28,6 @@ export type SettingsSectionId =
   | "computerUse"
   | "automations"
   | "shortcuts"
-  | "opencodezenPool"
   | "allinGw";
 
 export type SettingsUsageTabTarget = "app" | "codingPlan";
@@ -102,8 +101,6 @@ function isSettingsSectionId(value: string): value is SettingsSectionId {
     value === "computerUse" ||
     value === "automations" ||
     value === "shortcuts" ||
-    // 这两个分区此前漏在校验表外：last-section 持久化对它们一直静默失效。
-    value === "opencodezenPool" ||
     value === "allinGw"
   );
 }

@@ -3003,7 +3003,7 @@ const jaJP: Record<string, string> = {
   "remote.connectingConfirmTitle": "現在の接続を中止しますか？",
   "remote.sourceServerInstallTitle": "ZCode Server のインストールが必要です",
   "remote.sourceServerInstallDescription":
-    "ZCode は対応するリリースをアップロードして ~/.zcode/server にインストールし、リモートサービスを起動します。既存の旧リモートファイルは保持されます。",
+    "ZCode は対応するリリースをアップロードして ~/.zkalicode/server にインストールし、リモートサービスを起動します。既存の旧リモートファイルは保持されます。",
   "remote.sourceServerInstallConfirm": "インストールして続行",
   "remote.installTarget": "インストール先アカウント",
   "remote.installVersion": "インストールするバージョン",
@@ -3814,7 +3814,7 @@ const jaJP: Record<string, string> = {
   "settings.taskAutoArchiveDays.option.30": "30 日後にアーカイブ",
   "settings.dataBaseDir": "データの保存先",
   "settings.dataBaseDirDescription":
-    "アプリデータのルートディレクトリ（デフォルトはユーザーのホームディレクトリ）。既存のデータは新しい場所にコピーされます。.zcode/v2 のサフィックスは変更できません。",
+    "アプリデータのルートディレクトリ（デフォルトはユーザーのホームディレクトリ）。既存のデータは新しい場所にコピーされます。.zkalicode/v2 のサフィックスは変更できません。",
   "settings.dataBaseDirPlaceholder": "デフォルト: ユーザーのホームディレクトリ",
   "settings.dataBaseDirBrowse": "フォルダを選択",
   "settings.dataBaseDirSave": "保存",
@@ -7237,7 +7237,7 @@ const jaJP: Record<string, string> = {
   "chat.toolCall.workflow.run.artifacts.nextVersion": "次のバージョン",
   "chat.toolCall.workflow.run.artifacts.open": "成果物を開く",
   // 动作。「下载」（存到用户挑的位置）仍缺席；「作为文件打开」
-  // 落的是宿主 ~/.zcode/tmp 下的副本，不是用户挑的位置。
+  // 落的是宿主 ~/.zkalicode/tmp 下的副本，不是用户挑的位置。
   "chat.toolCall.workflow.run.artifacts.reveal": "ワークスペースで表示",
   "chat.toolCall.workflow.run.artifacts.copy": "コピー",
   "chat.toolCall.workflow.run.artifacts.copied": "コピーしました",
@@ -8749,7 +8749,7 @@ const jaJP: Record<string, string> = {
   "remoteSync.device.status.online": "接続済み",
   "remoteSync.empty.title": "接続済みのデバイスはありません",
   "remoteSync.empty.description":
-    "SSH、WSL、Docker のデバイスを接続すると、このデバイスの構成をその ~/.zcode ディレクトリにプッシュできます。",
+    "SSH、WSL、Docker のデバイスを接続すると、このデバイスの構成をその ~/.zkalicode ディレクトリにプッシュできます。",
   "remoteSync.empty.connect": "リモートデバイスを接続",
   "remoteSync.device.neverSynced": "まだ同期されていません",
   "remoteSync.device.lastSynced.today": "今日 {time}に同期",
@@ -8814,7 +8814,7 @@ const jaJP: Record<string, string> = {
   "remoteSync.blocked.compatDirectory":
     "リモートの項目は ~/.agents 互換ディレクトリにあるため上書きできません",
   "remoteSync.blocked.externalDirectory":
-    "リモートにある同名のプラグインは ~/.zcode/plugins の外（開発用のチェックアウトなど）にあるため更新できません",
+    "リモートにある同名のプラグインは ~/.zkalicode/plugins の外（開発用のチェックアウトなど）にあるため更新できません",
   "remoteSync.blocked.targetCompatConfig":
     "リモートデバイスは ~/.agents 互換構成を使用しています。プッシュするとその構成が無効になります",
   "remoteSync.blocked.sourceRemoved": "ソースが削除されたため同期できません",

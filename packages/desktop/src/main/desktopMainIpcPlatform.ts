@@ -49,7 +49,6 @@ import { resolveDesktopWindowChromeState } from "./desktopWindowChromeState.js";
 import { handleWindowUnreadCountSync } from "./desktopWindowLifecycle.js";
 import { captureWindowScreenshot, openPathInFileManager } from "./desktopMainIpcHelpers.js";
 import { registerCuaPermissionIpcHandlers } from "./desktopCuaPermissionIpc.js";
-import { handleZkaliOpencodeZenPoolRequest } from "./zkaliOpencodeZenPool.js";
 import { handleZkaliAllinRequest } from "./zkaliAllinGw.js";
 import { handleZkaliAllinLogin } from "./zkaliAllinLogin.js";
 import {
@@ -492,9 +491,6 @@ export function registerPlatformIpcHandlers(options: {
     (_event, request: string | ApplicationIconRequest) => getApplicationIcon(request),
   );
   ipcMain.handle(PlatformChannels.GetDeviceId, () => options.deviceMid);
-  ipcMain.handle(PlatformChannels.ZkaliOpencodeZenPoolRequest, (_event, payload) =>
-    handleZkaliOpencodeZenPoolRequest(payload),
-  );
   ipcMain.handle(PlatformChannels.ZkaliAllinRequest, (_event, payload) =>
     handleZkaliAllinRequest(payload),
   );

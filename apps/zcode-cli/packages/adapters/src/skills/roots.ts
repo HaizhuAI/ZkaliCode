@@ -1,3 +1,4 @@
+import { ZCODE_DATA_DIR_NAME, resolveZCodeDataRoot } from "@zcode/shared/runtime-env";
 import { stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
@@ -7,7 +8,7 @@ const GIT_MARKER = ".git";
 const HOME_PREFIX = "~/";
 const PRIORITY_STEP = 10;
 const SKILLS_DIR = "skills";
-const ZCODE_DIR = ".zcode";
+const PROJECT_DIR = ".zcode";
 const AGENTS_DIR = ".agents";
 
 export interface SkillRootResolutionOptions {
@@ -26,6 +27,9 @@ export async function resolveDefaultSkillRoots(
   const roots: SkillRoot[] = [];
   const includeZcode = options.includeZcodeSkills ?? true;
   const home = options.homeDirectory ?? homedir();
+  const userRoot = options.homeDirectory
+    ? join(home, ZCODE_DATA_DIR_NAME)
+    : resolveZCodeDataRoot(process.env, home, join);
   let priority = 0;
   const nextPriority = () => {
     priority += PRIORITY_STEP;
@@ -44,7 +48,7 @@ export async function resolveDefaultSkillRoots(
   }
 
   if (includeZcode) {
-    roots.push(...skillRootsForBase(home, "user", nextPriority));
+    roots.push(...skillRootsForBase(home, "user", nextPriority, userRoot));
   }
 
   const projectDirectories = await resolveProjectSkillDirectories(resolvedWorkingDirectory);
@@ -109,11 +113,12 @@ function skillRootsForBase(
   baseDirectory: string,
   scope: SkillRoot["scope"],
   nextPriority: () => number,
+  nativeRoot = join(baseDirectory, PROJECT_DIR),
 ): SkillRoot[] {
   // 合并而不是 fallback：用户可能同时安装原生 `.zcode` skill 和兼容 `.agents` skill。
   // 同一级别仍保持 `.zcode` 优先，后续同名按 root 顺序解析。
   return [
-    root(join(baseDirectory, ZCODE_DIR, SKILLS_DIR), scope, "zcode", nextPriority()),
+    root(join(nativeRoot, SKILLS_DIR), scope, "zcode", nextPriority()),
     root(join(baseDirectory, AGENTS_DIR, SKILLS_DIR), scope, "agents", nextPriority()),
   ];
 }

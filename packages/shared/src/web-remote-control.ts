@@ -9,8 +9,6 @@ import type {
   WSLDistro,
   CreateTempTextAttachmentRequest,
   CreateTempTextAttachmentResult,
-  ZkaliOpencodeZenPoolBridgeRequest,
-  ZkaliOpencodeZenPoolBridgeResponse,
   ZkaliAllinBridgeRequest,
   ZkaliAllinBridgeResponse,
   ZkaliAllinLoginRequest,
@@ -342,7 +340,6 @@ export interface WebRemoteControlPlatformMethodArgsMap {
   loadMcpFromUserDirectory: LoadCliMcpFromUserDirectoryRequest | undefined;
   saveMcpToUserDirectory: SaveCliMcpToUserDirectoryRequest;
   migrateLegacyCommonMcp: MigrateLegacyCommonMcpRequest | undefined;
-  zkaliOpencodeZenPoolRequest: ZkaliOpencodeZenPoolBridgeRequest;
   zkaliAllinRequest: ZkaliAllinBridgeRequest;
   zkaliAllinLogin: ZkaliAllinLoginRequest;
 }
@@ -356,7 +353,6 @@ export interface WebRemoteControlPlatformMethodResultMap {
   loadMcpFromUserDirectory: LoadCliMcpFromUserDirectoryResult;
   saveMcpToUserDirectory: { success: boolean; error?: string };
   migrateLegacyCommonMcp: MigrateLegacyCommonMcpResult;
-  zkaliOpencodeZenPoolRequest: ZkaliOpencodeZenPoolBridgeResponse;
   zkaliAllinRequest: ZkaliAllinBridgeResponse;
   zkaliAllinLogin: ZkaliAllinLoginResponse;
 }

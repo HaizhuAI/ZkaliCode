@@ -1,3 +1,4 @@
+import { resolveZCodeDataRoot, ZCODE_DATA_DIR_NAME } from "@zcode/shared/runtime-env";
 import { existsSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -57,7 +58,7 @@ export async function prepareCliProviderRuntimeEnv(
 
   const explicitZCodeBuiltin = options.env[ZCODE_BUILTIN_PROVIDER_CONFIG_FILE_ENV]?.trim();
   const explicitPersonal = options.env[ZCODE_PERSONAL_PROVIDER_CONFIG_FILE_ENV]?.trim();
-  const dataBaseDir = options.dataBaseDir ?? options.env.ZCODE_DATA_BASE_DIR?.trim() ?? homedir();
+  const root = options.dataBaseDir ? join(options.dataBaseDir,ZCODE_DATA_DIR_NAME) : resolveZCodeDataRoot(options.env, homedir(), join);
   if (explicitZCodeBuiltin && explicitPersonal) {
     return {
       [ZCODE_BUILTIN_PROVIDER_CONFIG_FILE_ENV]: explicitZCodeBuiltin,
@@ -68,17 +69,17 @@ export async function prepareCliProviderRuntimeEnv(
   const zcodeBuiltinFilePath =
     explicitZCodeBuiltin ??
     (await resolveBundledZCodeBuiltinProviderConfig({
-      dataBaseDir,
+      root,
       entrypoint: options.entrypoint ?? process.argv[1],
       sea: options.sea ?? getSeaProviderConfigAssets(),
     }));
   const personalFilePath =
-    explicitPersonal ?? join(dataBaseDir, ".zcode", "v2", PERSONAL_PROVIDER_CONFIG_FILE_NAME);
+    explicitPersonal ?? join(root, "v2", PERSONAL_PROVIDER_CONFIG_FILE_NAME);
   const appVersion = options.appVersion ?? ZCODE_VERSION;
   const platform = options.platform ?? resolveZCodeBuiltinClientPlatform();
   const zcodeEndpointOrigin = resolveRuntimeZCodeEndpointOrigin(options.env);
   const cachePaths = resolveZCodeBuiltinCachePaths({
-    environmentConfigRoot: join(dataBaseDir, ".zcode", "v2"),
+    environmentConfigRoot: join(root, "v2"),
     platform,
     appVersion,
     zcodeEndpointOrigin,
@@ -130,14 +131,14 @@ function requiresProviderRuntime(argv: readonly string[]): boolean {
 }
 
 async function resolveBundledZCodeBuiltinProviderConfig(input: {
-  readonly dataBaseDir: string;
+  readonly root: string;
   readonly entrypoint: string | undefined;
   readonly sea: SeaProviderConfigAssets | undefined;
 }): Promise<string> {
   if (input.sea?.isSea()) {
     const content = input.sea.getAsset(SEA_ZCODE_BUILTIN_PROVIDER_CONFIG_ASSET_KEY, "utf8");
     return materializeZCodeBuiltinProviderConfig({
-      environmentConfigRoot: join(input.dataBaseDir, ".zcode", "v2"),
+      environmentConfigRoot: join(input.root, "v2"),
       content,
     });
   }

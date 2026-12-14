@@ -87,7 +87,7 @@ async function createFixture(): Promise<Fixture> {
   let apps = 0;
   const deps: RunDependencies = {
     cwd: () => launchCwd,
-    env: { HOME: home },
+    env: { HOME: home, USERPROFILE: home },
     createManagedCdpBrowserRuntime: (options) => {
       runtimeStatePaths.push(options?.storageStatePath);
       return { browserControlPort: {} as never, close: async () => undefined };
@@ -120,7 +120,7 @@ async function createFixture(): Promise<Fixture> {
   return {
     home,
     launchCwd,
-    defaultStatePath: join(home, ".zcode", "cli", "browser-state.json"),
+    defaultStatePath: join(home, ".zkalicode", "cli", "browser-state.json"),
     runtimeStatePaths,
     appCount: () => apps,
     deps,
@@ -129,7 +129,7 @@ async function createFixture(): Promise<Fixture> {
 }
 
 async function writeDefaultState(fixture: Fixture, content: unknown): Promise<void> {
-  await mkdir(join(fixture.home, ".zcode", "cli"), { recursive: true });
+  await mkdir(join(fixture.home, ".zkalicode", "cli"), { recursive: true });
   await writeFile(
     fixture.defaultStatePath,
     typeof content === "string" ? content : JSON.stringify(content),

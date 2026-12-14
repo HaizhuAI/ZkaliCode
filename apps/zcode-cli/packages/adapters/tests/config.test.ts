@@ -47,6 +47,40 @@ function captureConfigLogger() {
 }
 
 describe("config adapters", () => {
+  it("isolates ZkaliCode defaults without loading or migrating the previous product", async () => {
+    const base = await mkdtemp(join(tmpdir(), "zkali 用户 "));
+    try {
+      const oldDir = join(base, ".zcode", "cli");
+      const sentinel = JSON.stringify({ storage: { dir: "ignored-old-setting" } });
+      await mkdir(oldDir, { recursive: true });
+      await writeFile(join(oldDir, "config.json"), sentinel);
+      const env = { ZCODE_DATA_BASE_DIR: base, ZCODE_HOME: "   " };
+      const current = createConfig({ env });
+      const root = join(base, ".zkalicode");
+      expect(current.sources.user.path).toBe(join(root, "cli", "config.json"));
+      expect(current.sources.user.loaded).toBe(false);
+      expect(current.config.storage.dir).toBe(root);
+      expect(current.config.storage.sessionDbPath).toBe(join(root, "cli", "db", "db.sqlite"));
+      expect(await readFile(join(oldDir, "config.json"), "utf8")).toBe(sentinel);
+
+      const customRoot = join(base, "explicit");
+      const explicit = createConfig({
+        env: { ...env, ZCODE_HOME: customRoot, ZCODE_SESSION_DB_PATH: join(base, "test.db") },
+      });
+      expect(explicit.sources.user.path).toBe(join(customRoot, "cli", "config.json"));
+      expect(explicit.config.storage.dir).toBe(customRoot);
+      expect(explicit.config.storage.sessionDbPath).toBe(join(base, "test.db"));
+    } finally {
+      await rm(base, { recursive: true, force: true });
+    }
+  });
+
+  it("keeps platform home and workspace defaults distinct", () => {
+    const current = createConfig({ env: {}, skipUserConfig: true });
+    expect(current.config.storage.dir).toBe("~/.zkalicode");
+    expect(current.config.storage.sessionDbPath).toBe("~/.zkalicode/cli/db/db.sqlite");
+  });
+
   it("resets legacy visualize flags per config once and preserves later opt-in", async () => {
     const root = await mkdtemp(join(tmpdir(), "zcode-visualize-migration-"));
     const userConfigPath = join(root, "user.json");
@@ -277,7 +311,7 @@ describe("config adapters", () => {
     "restricts project runtime parameters while retaining extension settings in %s",
     async (fileName) => {
       const root = await mkdtemp(join(tmpdir(), "zcode-project-runtime-boundary-"));
-      const userPath = join(root, ".zcode", "cli", "config.json");
+      const userPath = join(root, ".zkalicode", "cli", "config.json");
       const projectPath = join(root, fileName);
       const skillPath = join(root, "skills", "demo", "SKILL.md");
       const commandPath = join(root, "commands", "demo.md");
@@ -329,8 +363,9 @@ describe("config adapters", () => {
         vi.stubEnv("HOME", root);
         vi.stubEnv("USERPROFILE", root);
         await mkdir(join(root, ".git"));
-        await mkdir(join(root, ".zcode", "cli"), { recursive: true });
+        await mkdir(join(root, ".zkalicode", "cli"), { recursive: true });
         await writeFile(userPath, JSON.stringify(userConfig));
+        if (fileName === ".zcode/config.json") await mkdir(join(root, ".zcode"), { recursive: true });
         await writeFile(projectPath, JSON.stringify(projectConfig));
         const baseline = createConfig({ env: {}, userConfigPath: userPath });
         const result = createConfig({

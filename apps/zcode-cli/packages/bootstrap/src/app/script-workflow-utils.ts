@@ -1,3 +1,4 @@
+import { resolveZCodeDataRoot } from "@zcode/shared/runtime-env";
 import type {
   ScriptWorkflowRunStats,
   ScriptWorkflowStorePort,
@@ -171,7 +172,7 @@ export function inferScriptWorkflowScope(
   workingDirectory: string,
 ): "explicit" | "project" | "user" {
   if (isWithin(scriptPath, join(workingDirectory, ".zcode", "workflows"))) return "project";
-  if (isWithin(scriptPath, join(homedir(), ".zcode", "workflows"))) return "user";
+  if (isWithin(scriptPath, join(resolveZCodeDataRoot(process.env, homedir(), join), "workflows"))) return "user";
   return "explicit";
 }
 

@@ -128,7 +128,10 @@ function listDirSummary(base, rel) {
 
 function readGatewayState(stateFileName, defaultPort) {
   try {
-    const p = join(homedir(), ".zcode", stateFileName);
+    const p = join(
+      process.env.ZCODE_HOME?.trim() || join(process.env.ZCODE_DATA_BASE_DIR?.trim() || homedir(), ".zkalicode"),
+      stateFileName,
+    );
     if (!existsSync(p)) return { active: false, port: defaultPort };
     const state = JSON.parse(readFileSync(p, "utf8"));
     return {
@@ -173,7 +176,6 @@ export function buildWarRoomStatus(cwd) {
       categories: categoryStats,
     },
     gateways: {
-      opencodezenPool: readGatewayState("zkali-opencodezen-pool.state.json", 17331),
       allinGateway: readGatewayState("zkali-allin.state.json", 17332),
     },
     specialists: [

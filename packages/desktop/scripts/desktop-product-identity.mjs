@@ -6,7 +6,7 @@
 export const ZCODE_PREVIEW_IDENTITY_ENV = "ZCODE_PREVIEW_IDENTITY";
 
 // ZkaliCode 独立网安团队发行版：彻底脱离 ZCode 云端账号体系，产品身份为 ZkaliCode；
-// appId 使用 dev.zkalicode.* 与旧安装隔离，保留 ~/.zcode 数据目录以平滑承接本地会话与网关配置。
+// appId 使用 dev.zkalicode.* 与旧安装隔离，本地数据独立存放在 ~/.zkalicode。
 const PRODUCTION_IDENTITY = Object.freeze({
   flavor: "production",
   appId: "dev.zkalicode.app",

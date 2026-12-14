@@ -349,7 +349,7 @@ describe("workspace hook snapshot 绑定入口脚本（D24）", () => {
     await writeFile(join(workspace, "hook.mjs"), "console.log(1)\n", "utf8");
     const options = {
       workingDirectory: workspace,
-      userConfigPath: join(home, ".zcode", "cli", "config.json"),
+      userConfigPath: join(home, ".zkalicode", "cli", "config.json"),
       env: {},
     };
 

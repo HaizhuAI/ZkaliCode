@@ -3,7 +3,7 @@
  *
  * 职责边界：
  * - 唯一状态所有者是网关进程本身（zkali-plugin scripts/zkali-allin-gw.mjs），
- *   账号/代理/轮询/冷却全部在 ~/.zcode/zkali-allin.json 与网关内存中；
+ *   账号/代理/轮询/冷却全部在 ~/.zkalicode/zkali-allin.json 与网关内存中；
  *   本模块只做：脚本定位、进程拉起/退出回收、/health 探活、admin/v1 请求转发。
  * - authKey 只读 state 文件用于转发，不返回给 renderer；renderer 通过
  *   `zcode:zkali-allin-request` IPC 让主进程代理调用。
@@ -12,14 +12,14 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
 import { readFile, mkdir } from "node:fs/promises";
-import { homedir } from "node:os";
+import { getZCodeDataRootDir } from "@zcode/services/node";
 import { join } from "node:path";
 import { isElectronAppPackaged } from "./desktopElectronApp.js";
 
 const GW_SCRIPT_NAME = "zkali-allin-gw.mjs";
 const GW_DEFAULT_PORT = 17332;
 const GW_HEALTH_TIMEOUT_MS = 1_500;
-const GW_REQUEST_TIMEOUT_MS = 30_000;
+const GW_REQUEST_TIMEOUT_MS = 90_000;
 
 interface GwLogger {
   info(message: string, meta?: Record<string, unknown>): void;
@@ -38,17 +38,13 @@ interface GwStateFile {
   stoppedAt?: string;
 }
 
-import type {
-  ZkaliAllinBridgeRequest,
-  ZkaliAllinBridgeResponse,
-} from "@zcode/shared";
+import type { ZkaliAllinBridgeRequest, ZkaliAllinBridgeResponse } from "@zcode/shared";
 
 let child: ChildProcess | null = null;
 let loggerRef: GwLogger | null = null;
 
 function gwHomeDir(): string {
-  const envHome = process.env.HOME?.trim() || process.env.USERPROFILE?.trim();
-  return join(envHome && envHome.length > 0 ? envHome : homedir(), ".zcode");
+  return process.env.ZCODE_HOME?.trim() || getZCodeDataRootDir();
 }
 
 async function readJsonFile<T>(path: string): Promise<T | null> {
@@ -63,14 +59,7 @@ function resolveGwScriptPath(): string | null {
   const platformKey = `${process.platform}-${process.arch}`;
   const candidates = [
     isElectronAppPackaged()
-      ? join(
-          process.resourcesPath,
-          "glm",
-          "packages",
-          "zkali-plugin",
-          "scripts",
-          GW_SCRIPT_NAME,
-        )
+      ? join(process.resourcesPath, "glm", "packages", "zkali-plugin", "scripts", GW_SCRIPT_NAME)
       : null,
     join(
       process.cwd(),
@@ -94,15 +83,7 @@ function resolveGwScriptPath(): string | null {
       "scripts",
       GW_SCRIPT_NAME,
     ),
-    join(
-      process.cwd(),
-      "apps",
-      "zcode-cli",
-      "packages",
-      "zkali-plugin",
-      "scripts",
-      GW_SCRIPT_NAME,
-    ),
+    join(process.cwd(), "apps", "zcode-cli", "packages", "zkali-plugin", "scripts", GW_SCRIPT_NAME),
     join(
       import.meta.dirname,
       "../../../../apps/zcode-cli/packages/zkali-plugin/scripts",
@@ -117,7 +98,16 @@ async function probeHealth(port: number): Promise<boolean> {
   const timer = setTimeout(() => controller.abort(), GW_HEALTH_TIMEOUT_MS);
   try {
     const res = await fetch(`http://127.0.0.1:${port}/health`, { signal: controller.signal });
-    return res.ok;
+    if (!res.ok) return false;
+    // 旧版本与独立目录可能占用相同端口，不能把认证信息发给其他服务。
+    const health = (await res.json()) as { service?: string; pid?: number };
+    const state = await readJsonFile<GwStateFile>(join(gwHomeDir(), "zkali-allin.state.json"));
+    return (
+      health.service === "zkalicode-allin" &&
+      !!state?.pid &&
+      health.pid === state.pid &&
+      state.port === port
+    );
   } catch {
     return false;
   } finally {
@@ -130,9 +120,7 @@ async function readGwConfig(): Promise<GwConfigFile | null> {
 }
 
 async function readGwState(): Promise<GwStateFile | null> {
-  const state = await readJsonFile<GwStateFile>(
-    join(gwHomeDir(), "zkali-allin.state.json"),
-  );
+  const state = await readJsonFile<GwStateFile>(join(gwHomeDir(), "zkali-allin.state.json"));
   if (!state || state.stoppedAt) return null;
   return state;
 }
@@ -141,10 +129,10 @@ async function readGwState(): Promise<GwStateFile | null> {
  * 应用启动时调用：enabled 时确保网关在跑。
  * 已在跑（CLI/上次桌面实例）→ 直接复用；否则拉起脚本子进程。
  */
-export async function ensureZkaliAllinGw(logger: GwLogger): Promise<void> {
+export async function ensureZkaliAllinGw(logger: GwLogger, enabling = false): Promise<void> {
   loggerRef = logger;
   const config = await readGwConfig();
-  if (config?.enabled === false) return;
+  if (config?.enabled === false && !enabling) return;
   const port = Number(config?.server?.port) > 0 ? Number(config?.server?.port) : GW_DEFAULT_PORT;
   if (await probeHealth(port)) return;
 
@@ -156,9 +144,14 @@ export async function ensureZkaliAllinGw(logger: GwLogger): Promise<void> {
   if (child && child.exitCode === null && !child.killed) return;
 
   child = spawn(process.execPath, [scriptPath], {
-    env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
+    env: { ...process.env, ZCODE_HOME: gwHomeDir(), ELECTRON_RUN_AS_NODE: "1" },
     stdio: ["ignore", "pipe", "pipe"],
     windowsHide: true,
+  });
+  const started = child;
+  child.on("error", () => {
+    if (child === started) child = null;
+    logger.warn("Allin 网关启动失败");
   });
   child.stdout?.on("data", (chunk: Buffer) => {
     logger.info("allin-gw", { out: chunk.toString("utf8").trim().slice(0, 300) });
@@ -168,7 +161,7 @@ export async function ensureZkaliAllinGw(logger: GwLogger): Promise<void> {
   });
   child.on("exit", (code) => {
     logger.warn("allin-gw exited", { code });
-    child = null;
+    if (child === started) child = null;
   });
   logger.info("Allin 网关已拉起", { pid: child.pid, scriptPath });
 }
@@ -204,7 +197,7 @@ export async function handleZkaliAllinRequest(
       return { status: 0, running: false, error: "gw-disabled" };
     }
     if (loggerRef) {
-      await ensureZkaliAllinGw(loggerRef);
+      await ensureZkaliAllinGw(loggerRef, path === "/admin/enabled" && method === "POST");
       // 给刚拉起的进程一点 listen 时间。
       for (let i = 0; i < 20 && !(await probeHealth(port)); i++) {
         await new Promise((r) => setTimeout(r, 150));
@@ -217,7 +210,7 @@ export async function handleZkaliAllinRequest(
 
   const state = await readGwState();
   const authKey = state?.authKey ?? config?.server?.authKey;
-  const effectivePort = state?.port ?? port;
+  const effectivePort = port;
   if (!authKey) return { status: 0, running: false, error: "gw-key-missing" };
 
   const controller = new AbortController();
@@ -225,6 +218,7 @@ export async function handleZkaliAllinRequest(
   try {
     const res = await fetch(`http://127.0.0.1:${effectivePort}${path}`, {
       method,
+      redirect: "error",
       headers: {
         authorization: `Bearer ${authKey}`,
         ...(payload?.body !== undefined ? { "content-type": "application/json" } : {}),
@@ -247,7 +241,7 @@ export async function handleZkaliAllinRequest(
   }
 }
 
-/** 仅供 IPC 注册侧一次性创建配置目录（首次使用前 ~/.zcode 可能不存在）。 */
+/** 仅供 IPC 注册侧一次性创建配置目录（首次使用前 ~/.zkalicode 可能不存在）。 */
 export async function ensureZkaliAllinConfigDir(): Promise<void> {
   await mkdir(gwHomeDir(), { recursive: true });
 }

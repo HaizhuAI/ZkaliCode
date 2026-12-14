@@ -90,7 +90,6 @@ import type {
   UpdateCheckResultPayload,
   UpdateStatePayload,
   ZCodeStdioTapDevState,
-  ZkaliOpencodeZenPoolBridgeRequest,
   ZkaliAllinBridgeRequest,
   ZkaliAllinLoginRequest,
   LoadCliMcpFromUserDirectoryRequest,
@@ -1046,9 +1045,6 @@ contextBridge.exposeInMainWorld("zcode", {
     ipcRenderer.invoke(PlatformChannels.SetTitleBarTheme, theme),
   /** 获取桌面端设备标识符（deviceMid） */
   getDeviceId: () => ipcRenderer.invoke(PlatformChannels.GetDeviceId),
-  /** zkali OpenCodeZen 号池：admin/v1 请求经主进程注入 Bearer 转发，adminKey 不出 preload。 */
-  zkaliOpencodeZenPoolRequest: (request: ZkaliOpencodeZenPoolBridgeRequest) =>
-    ipcRenderer.invoke(PlatformChannels.ZkaliOpencodeZenPoolRequest, request),
   /** zkali Allin 聚合网关：admin/v1 请求经主进程注入 Bearer 转发，authKey 不出 preload。 */
   zkaliAllinRequest: (request: ZkaliAllinBridgeRequest) =>
     ipcRenderer.invoke(PlatformChannels.ZkaliAllinRequest, request),

@@ -2,7 +2,7 @@
  * zkali Allin 聚合网关 → Provider 自动注册。
  *
  * 网关（zkali-plugin scripts/zkali-allin-gw.mjs）是唯一状态所有者，
- * 它在 ~/.zcode/zkali-allin.state.json 写入 {port, authKey}。
+ * 它在 ~/.zkalicode/zkali-allin.state.json 写入 {port, authKey}。
  * Host bootstrap 在 providerRuntime.start() 后调用本模块，把网关幂等 seed 成
  * personal Provider「Allin 聚合网关」（openai-chat-completions），
  * 使桌面/CLI 的模型选择器默认可用。
@@ -20,8 +20,7 @@
  *
  * authKey 仅用于 Provider apiKey 字段（本机回环端点鉴权），不进日志。
  */
-import { readFile, watch } from "node:fs/promises";
-import { existsSync } from "node:fs";
+import { mkdir, readFile, watch } from "node:fs/promises";
 import { join } from "node:path";
 import {
   ApiKeyAccessConfig,
@@ -33,7 +32,13 @@ import {
   type ProviderId,
 } from "@zcode/provider";
 import type { NodeProviderConfigRuntime } from "@zcode/provider-node";
-import { resolveAgentUserInstructionsHomeDir } from "../paths.js";
+import { getZCodeDataRootDir, resolveAgentUserInstructionsHomeDir } from "../paths.js";
+import { resolveZCodeDataRoot } from "@zcode/shared/runtime-env";
+
+function gatewayDir(env?: NodeJS.ProcessEnv) {
+  if (env) return resolveZCodeDataRoot(env, resolveAgentUserInstructionsHomeDir(env), join);
+  return process.env.ZCODE_HOME?.trim() || getZCodeDataRootDir();
+}
 
 const PROVIDER_NAME = "Allin 聚合网关";
 const GW_CONFIG_FILE = "zkali-allin.json";
@@ -42,11 +47,6 @@ const MODELS_FETCH_TIMEOUT_MS = 5_000;
 const SEED_RETRY_INTERVAL_MS = 15_000;
 const SEED_MAX_ATTEMPTS = 8;
 const WATCH_DEBOUNCE_MS = 800;
-/** 网关未就绪时的最小可用目录（fallback 分组 + 常用组合）。 */
-const FALLBACK_MODEL_IDS: readonly { id: string; contextWindow: number; maxOutput: number }[] = [
-  { id: "fallback", contextWindow: 200_000, maxOutput: 32_000 },
-];
-
 interface GwStateFile {
   pid?: number;
   port?: number;
@@ -57,13 +57,14 @@ interface GwStateFile {
 
 interface GwConfigFile {
   enabled?: boolean;
-  server?: { port?: number };
+  server?: { port?: number; authKey?: string };
 }
 
 interface GwModelInfo {
   readonly id: string;
   readonly contextWindow?: number;
   readonly maxOutput?: number;
+  readonly supportsToolCall?: boolean;
 }
 
 type SeedConfigService = NodeProviderConfigRuntime["configService"];
@@ -90,32 +91,57 @@ async function readJsonFile<T>(path: string): Promise<T | null> {
 
 /**
  * 拉取网关模型目录（pid/model 组合 + fallback 分组）。
- * 网关 /v1/models 无需鉴权，但带上 authKey 与未来版本兼容。
+ * 先核对运行中的网关身份，再携带本机鉴权信息读取模型。
  */
-async function fetchGwModelIds(port: number, authKey: string): Promise<readonly GwModelInfo[]> {
+async function fetchGwModelIds(
+  port: number,
+  authKey: string,
+  pid?: number,
+): Promise<readonly GwModelInfo[] | null> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), MODELS_FETCH_TIMEOUT_MS);
   try {
+    const health = await fetch("http://127.0.0.1:" + port + "/health", {
+      signal: controller.signal,
+      redirect: "error",
+    });
+    const identity = (await health.json()) as { pid?: number; service?: string };
+    if (!health.ok || !pid || identity.pid !== pid || identity.service !== "zkalicode-allin")
+      return null;
     const res = await fetch(`http://127.0.0.1:${port}/v1/models`, {
+      redirect: "error",
       headers: { authorization: `Bearer ${authKey}` },
       signal: controller.signal,
     });
-    if (!res.ok) return FALLBACK_MODEL_IDS;
+    if (!res.ok) return null;
     const body = (await res.json()) as {
-      data?: Array<{ id?: string; context_window?: number; max_output_tokens?: number }>;
+      data?: Array<{
+        id?: string;
+        context_window?: number;
+        max_output_tokens?: number;
+        supports_tool_call?: boolean;
+      }>;
     };
     const models = (body.data ?? [])
-      .filter((m): m is { id: string; context_window?: number; max_output_tokens?: number } =>
-        typeof m?.id === "string" && m.id.length > 0,
+      .filter(
+        (
+          m,
+        ): m is {
+          id: string;
+          context_window?: number;
+          max_output_tokens?: number;
+          supports_tool_call?: boolean;
+        } => typeof m?.id === "string" && m.id.length > 0,
       )
       .map((m) => ({
         id: m.id,
+        supportsToolCall: m.supports_tool_call,
         ...(m.context_window ? { contextWindow: m.context_window } : {}),
         ...(m.max_output_tokens ? { maxOutput: m.max_output_tokens } : {}),
       }));
-    return models.length > 0 ? models : FALLBACK_MODEL_IDS;
+    return Array.isArray(body.data) ? models : null;
   } catch {
-    return FALLBACK_MODEL_IDS;
+    return null;
   } finally {
     clearTimeout(timer);
   }
@@ -135,7 +161,11 @@ interface SeedRuleLike {
 function isGwBoundRule(rule: SeedRuleLike, baseUrl: string, authKey: string): boolean {
   if (rule.providerName === PROVIDER_NAME) return true;
   const access = rule.config.access;
-  if (access?.type === "api-key" && typeof access.apiKey === "string" && access.apiKey === authKey) {
+  if (
+    access?.type === "api-key" &&
+    typeof access.apiKey === "string" &&
+    access.apiKey === authKey
+  ) {
     return true;
   }
   return rule.config.api?.baseUrl === baseUrl;
@@ -144,13 +174,24 @@ function isGwBoundRule(rule: SeedRuleLike, baseUrl: string, authKey: string): bo
 async function seedOnce(options: {
   configService: SeedConfigService;
   logger: SeedLogger;
-  homeDir: string;
+  configDir: string;
 }): Promise<ZkaliAllinSeedResult> {
-  const { configService, logger, homeDir } = options;
-  const configDir = join(homeDir, ".zcode");
+  const { configService, logger, configDir } = options;
 
   const gwConfig = await readJsonFile<GwConfigFile>(join(configDir, GW_CONFIG_FILE));
   if (gwConfig?.enabled === false) {
+    const snapshot = await configService.read();
+    const match = snapshot.personalProviders
+      .rules()
+      .find((rule) => rule.providerName === PROVIDER_NAME);
+    if (match && match.enabled !== false) {
+      await configService.savePersonalProviderOverlay(
+        match.providerId,
+        new ProviderConfig({}),
+        undefined,
+        { enabled: false },
+      );
+    }
     return { seeded: false, reason: "gw-disabled" };
   }
   const state = await readJsonFile<GwStateFile>(join(configDir, GW_STATE_FILE));
@@ -160,7 +201,11 @@ async function seedOnce(options: {
   const gwPort = state.port;
   const authKey = state.authKey;
   const baseUrl = `http://127.0.0.1:${gwPort}/v1`;
-  const models = await fetchGwModelIds(gwPort, authKey);
+  if (gwConfig?.server?.authKey !== authKey || gwConfig?.server?.port !== gwPort)
+    return { seeded: false, reason: "gw-not-running" };
+  const models = await fetchGwModelIds(gwPort, authKey, state.pid);
+  // 同步失败保留已有目录，空数组才表示已成功读取且没有可用模型。
+  if (!models) return { seeded: false, reason: "gw-not-running" };
   const modelIds = models.map((m) => m.id as ModelId);
   const modelInfoById = new Map(models.map((m) => [m.id, m]));
   const desiredIds = new Set(modelIds);
@@ -170,36 +215,37 @@ async function seedOnce(options: {
   // 主 Provider：名称命中优先，其次 authKey/baseUrl 绑定。
   const named = rules.find((r) => r.providerName === PROVIDER_NAME);
   const gwBound = rules.filter((r) => isGwBoundRule(r, baseUrl, authKey));
-  const primary = named ?? gwBound[0];
+  let primary = named ?? gwBound[0];
 
+  if (!primary && !modelIds.length) return { seeded: true, modelCount: 0 };
   if (!primary) {
     const creation = await configService.createPersonalProvider({
       providerName: PROVIDER_NAME,
       initialConfig: new ProviderConfig({
         access: new ApiKeyAccessConfig({ apiKey: authKey }),
         api: new ProviderApiConfig({ type: "openai-chat-completions", baseUrl }),
-        personalModelIds: modelIds,
-        modelOrder: modelIds,
+        personalModelIds: [],
+        modelOrder: [],
       }),
     });
     logger.info("Allin 网关 Provider 已注册", {
       providerId: creation.providerId,
       modelCount: modelIds.length,
     });
-    return { seeded: true, providerId: creation.providerId, modelCount: modelIds.length };
+    // 初次注册也逐项保存模型能力，避免把仅支持文本的连接误标成可调用工具。
+    primary = { providerId: creation.providerId, config: {} };
+  } else {
+    // 主 Provider：统一名称 + 刷新凭据/地址（覆盖旧版误收并改名回来的场景）。
+    await configService.savePersonalProviderOverlay(
+      primary.providerId as ProviderId,
+      new ProviderConfig({
+        access: new ApiKeyAccessConfig({ apiKey: authKey }),
+        api: new ProviderApiConfig({ type: "openai-chat-completions", baseUrl }),
+      }),
+      undefined,
+      { providerName: PROVIDER_NAME, enabled: true },
+    );
   }
-
-  // 主 Provider：统一名称 + 刷新凭据/地址（覆盖旧版误收并改名回来的场景）。
-  await configService.savePersonalProviderOverlay(
-    primary.providerId as ProviderId,
-    new ProviderConfig({
-      access: new ApiKeyAccessConfig({ apiKey: authKey }),
-      api: new ProviderApiConfig({ type: "openai-chat-completions", baseUrl }),
-    }),
-    undefined,
-    { providerName: PROVIDER_NAME, enabled: true },
-  );
-
   // 其余网关绑定 rule（同名/异名）：仅刷新凭据，不动名称与成员。
   for (const extra of gwBound) {
     if (extra.providerId === primary.providerId) continue;
@@ -212,7 +258,10 @@ async function seedOnce(options: {
         }),
       );
     } catch (error) {
-      logger.warn("Allin 网关副绑定刷新失败", { providerId: extra.providerId, error: String(error) });
+      logger.warn("Allin 网关副绑定刷新失败", {
+        providerId: extra.providerId,
+        error: String(error),
+      });
     }
   }
 
@@ -230,9 +279,10 @@ async function seedOnce(options: {
         id,
         new ModelConfig({
           enabled: true,
-          properties: new ModelPropertiesConfig(
-            info?.contextWindow ? { contextWindow: info.contextWindow, supportsToolCall: true } : { supportsToolCall: true },
-          ),
+          properties: new ModelPropertiesConfig({
+            ...(info?.contextWindow ? { contextWindow: info.contextWindow } : {}),
+            supportsToolCall: info?.supportsToolCall ?? true,
+          }),
         }),
       );
       added += 1;
@@ -259,6 +309,20 @@ async function seedOnce(options: {
   return { seeded: true, providerId: primary.providerId, modelCount: modelIds.length };
 }
 
+// 启动重试和文件观察共用同一个写入队列，避免并发创建同名供应商。
+const writes = new WeakMap<SeedConfigService, Promise<ZkaliAllinSeedResult>>();
+async function scheduleSeed(options: Parameters<typeof seedOnce>[0]) {
+  const prev = writes.get(options.configService);
+  const run = () => seedOnce(options);
+  const current = prev ? prev.then(run, run) : run();
+  writes.set(options.configService, current);
+  try {
+    return await current;
+  } finally {
+    if (writes.get(options.configService) === current) writes.delete(options.configService);
+  }
+}
+
 export async function seedZkaliAllinProvider(options: {
   configService: SeedConfigService;
   logger: SeedLogger;
@@ -267,12 +331,16 @@ export async function seedZkaliAllinProvider(options: {
   maxAttempts?: number;
   retryIntervalMs?: number;
 }): Promise<ZkaliAllinSeedResult> {
-  const homeDir = resolveAgentUserInstructionsHomeDir(options.env ?? process.env);
+  const configDir = gatewayDir(options.env);
   const maxAttempts = Math.max(1, options.maxAttempts ?? SEED_MAX_ATTEMPTS);
   const interval = Math.max(1_000, options.retryIntervalMs ?? SEED_RETRY_INTERVAL_MS);
   let last: ZkaliAllinSeedResult = { seeded: false, reason: "not-attempted" };
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    last = await seedOnce({ configService: options.configService, logger: options.logger, homeDir });
+    last = await scheduleSeed({
+      configService: options.configService,
+      logger: options.logger,
+      configDir,
+    });
     // gw-disabled 是用户显式开关，不重试；其余失败可重试等待网关写 state。
     if (last.seeded || last.reason === "gw-disabled") return last;
     if (attempt < maxAttempts) {
@@ -284,20 +352,20 @@ export async function seedZkaliAllinProvider(options: {
 
 /**
  * 监听网关配置/状态文件：设置页切换 enabled 或网关随后拉起时重新 seed。
- * 返回 disposer；目录不存在时静默不挂 watch。
+ * 返回 disposer；首次使用先创建目录再观察变更。
  */
 export function watchZkaliAllinGw(options: {
   configService: SeedConfigService;
   logger: SeedLogger;
   env?: NodeJS.ProcessEnv;
 }): () => void {
-  const homeDir = resolveAgentUserInstructionsHomeDir(options.env ?? process.env);
-  const configDir = join(homeDir, ".zcode");
-  if (!existsSync(configDir)) return () => undefined;
+  const configDir = gatewayDir(options.env);
   const ac = new AbortController();
   let pending: ReturnType<typeof setTimeout> | null = null;
   void (async () => {
     try {
+      await mkdir(configDir, { recursive: true, mode: 0o700 });
+      if (ac.signal.aborted) return;
       const watcher = watch(configDir, { signal: ac.signal });
       for await (const event of watcher) {
         const name = typeof event.filename === "string" ? event.filename : "";
@@ -307,6 +375,7 @@ export function watchZkaliAllinGw(options: {
           void seedZkaliAllinProvider({
             configService: options.configService,
             logger: options.logger,
+            env: options.env,
             maxAttempts: 2,
             retryIntervalMs: 5_000,
           }).catch((error: unknown) => {

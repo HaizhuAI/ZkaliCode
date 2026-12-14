@@ -46,8 +46,10 @@ export function mergeConfigs(...configs: PrioritizedConfig[]): RuntimeConfigPatc
     const previousPlugins = result.plugins;
     // 修复原因：下面的展开发生在 Object.assign 之后，那时 result.skillOverrides 已是本层的值，
     // 用户和项目各停用一个 skill 时只剩项目的那个。开关按路径合并，先留下低优先级层的值。
-    // 其余嵌套字段（permission、network、storage 等）同样被整体替换，改动会改变权限与存储的
+    // 其余嵌套字段（permission、network 等）同样被整体替换，改动会改变权限与存储的
     // 生效规则，另行决定：docs/issues/config-merge-legacy/01-nested-fields-replaced-by-higher-layer.md。
+    // 单独指定会话库文件时仍需保留用户根，否则日志、数据库和配置分别落入不同目录。
+    const previousStorage = result.storage;
     const previousSkillOverrides = result.skillOverrides;
     const previousCommandOverrides = result.commandOverrides;
     Object.assign(result, config);
@@ -60,7 +62,7 @@ export function mergeConfigs(...configs: PrioritizedConfig[]): RuntimeConfigPatc
       result.permission = { ...result.permission, ...config.permission };
     }
     if (config.storage) {
-      result.storage = { ...result.storage, ...config.storage };
+      result.storage = { ...previousStorage, ...config.storage };
     }
     if (config.network) {
       result.network = { ...result.network, ...config.network };

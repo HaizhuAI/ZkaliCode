@@ -34,7 +34,7 @@ const ALGORITHM = "aes-256-gcm";
 const KEY_BYTES = 32;
 const IV_BYTES = 12;
 const TAG_BYTES = 16;
-const SYSTEM_SERVICE = "ZCode Credential Encryption";
+const SYSTEM_SERVICE = "ZkaliCode Credential Encryption";
 // 系统密钥属于进程内的凭据目录，而不属于某个短命 cipher。
 // 成功与失败都共享：拒绝授权后，后台读请求不能再次触发系统弹窗。
 interface KeyMaterial {

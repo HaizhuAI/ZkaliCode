@@ -1,3 +1,4 @@
+import { resolveZCodeDataRoot } from "@zcode/shared/runtime-env";
 import { spawn } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -30,7 +31,7 @@ type NodeClipboardImageReaderOptions = {
 };
 
 function resolveDefaultClipboardDirectory(processEnv: NodeJS.ProcessEnv = process.env): string {
-  const storageRoot = processEnv.ZCODE_STORAGE_DIR?.trim() || join(homedir(), ".zcode");
+  const storageRoot = processEnv.ZCODE_STORAGE_DIR?.trim() || resolveZCodeDataRoot(processEnv, homedir(), join);
   return join(storageRoot, "clipboard");
 }
 

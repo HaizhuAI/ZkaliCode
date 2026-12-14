@@ -99,7 +99,6 @@ import { MemorySettingsPage } from "@/settings/MemorySettingsSection.js";
 import { PersonalizationSection } from "@/settings/PersonalizationSection.js";
 import { PermissionsSandboxSection } from "@/settings/permissions-sandbox/index.js";
 import { ZkaliWallpaperLayer } from "@/zkali-wallpaper/index.js";
-import { OpenCodeZenPoolSection } from "@/settings/opencodezen-pool/OpenCodeZenPoolSection.js";
 import { AllinGwSection } from "@/settings/allin-gw/AllinGwSection.js";
 import { BrowserSettingsSection } from "@/settings/BrowserSettingsSection.js";
 import { ComputerUseSection } from "@/settings/ComputerUseSection.js";
@@ -2123,8 +2122,6 @@ export function SettingsPage({
                                 }
                               />
                             </ServiceProvider>
-                          ) : activeSection === "opencodezenPool" ? (
-                            <OpenCodeZenPoolSection isDesktop={Boolean(isDesktop)} />
                           ) : activeSection === "allinGw" ? (
                             <AllinGwSection isDesktop={Boolean(isDesktop)} />
                           ) : activeSection === "personalization" ? (

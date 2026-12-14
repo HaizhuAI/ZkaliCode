@@ -29,13 +29,17 @@
 
 Designed for high-trust, offline-capable environments, ZkaliCode boots directly into a unified multi-agent operations workbench with **zero mandatory cloud account dependencies**, pairing a calm adaptive desktop interface with fine-grained execution governance, real-time turn telemetry, and a native security toolset:
 
-- **Bottom-Bar Model, Custom Provider & Progressive Thinking Effort Capsules**: Codex/Claude-aligned floating composer footer housing the 5-tier permission capsule, searchable built-in & custom model selector (Allin Gateway, OpenCodeZen Pool, Ollama, OpenAI/Anthropic APIs, with 1-click custom model management), and a standalone **Progressive Thinking Effort Capsule** (`Ctrl+T`) whose 4-bar crystal meter, chromatic gradient, specular sweep velocity, and starfield density escalate smoothly from `Off` → `Low` → `Medium` → `High` → `Extra High / Max`.
+- **Bottom-Bar Model, Custom Provider & Progressive Thinking Effort Capsules**: Codex/Claude-aligned floating composer footer housing the 5-tier permission capsule, searchable built-in & custom model selector (Allin Gateway, Ollama, OpenAI/Anthropic APIs, with 1-click custom model management), and a standalone **Progressive Thinking Effort Capsule** (`Ctrl+T`) whose 4-bar crystal meter, chromatic gradient, specular sweep velocity, and starfield density escalate smoothly from `Off` → `Low` → `Medium` → `High` → `Extra High / Max`.
 - **5-Tier Execution Permission & Sandbox Governance**: Orthogonal `Plan` (read-only analysis) combined with four progressive execution tiers (`Safe`, `Auto`, `Turbo`, `Full Access`), three workspace sandbox profiles, non-bypassable dangerous-command confirmation guardrails, and built-in SSRF egress protection.
 - **12 Specialist Security Agents & 10 Zero-Dependency MCP Tools**: Coordinated multi-agent workflows covering reconnaissance, Web/API security, binary analysis, reverse engineering, mobile security, cloud/Kubernetes posture, source-code auditing, red/blue operations, traffic analysis, and structured reporting.
 - **Per-Turn Performance Telemetry & Local Analytics Dashboard**: Real-time `tok/s` decode throughput, `TTFT`, honest Prompt cache-hit precision, 4-stage latency distribution (`TTFT / Decode / Tool / Other`), context-window fluid gauge, and a SQLite-backed optical analytics dashboard.
-- **Full Extensibility & Remote Operations**: Native MCP server ecosystem, Plugin Store, custom Skills, Subagents, Slash Commands, lifecycle Hooks, Automations, persistent Memory, embedded Browser & Computer Use, SSH/WSL/Docker remote workspaces, local-to-remote configuration sync, and multi-provider gateway routing (Allin Gateway, OpenCodeZen Pool, Ollama, OpenAI, and Anthropic-compatible endpoints).
+- **Full Extensibility & Remote Operations**: Native MCP server ecosystem, Plugin Store, custom Skills, Subagents, Slash Commands, lifecycle Hooks, Automations, persistent Memory, embedded Browser & Computer Use, SSH/WSL/Docker remote workspaces, local-to-remote configuration sync, and multi-provider gateway routing (Allin Gateway, Ollama, OpenAI, and Anthropic-compatible endpoints).
 - **Immersive Glass Theme Studio & 60fps Live Wallpaper Engine**: Choose between a crisp **Matte Gallery Frame** sidebar and **Full-Window Frosted Glass** sidebar across 6 curated presets (`Cinema Horizon`, `Aurora Veil`, `Twilight Rain`, `Daylight Frost`, `Obsidian Prism`, `Obsidian Classic`), complete with custom accent color pickers, surface temperature, corner radius controls, and JSON theme import/export. Ships with **6 built-in 60fps live animated wallpapers**, **8 static artworks**, persistent local image (`PNG/JPG/WebP/GIF/AVIF`) and looping video (`MP4/WebM`, up to 50 MB) import via IndexedDB, and live sliders for glass opacity (`20%–95%`), frost blur (`0–32px`), atmospheric scrim, backdrop blur, and motion speed.
 - **Adaptive Light / Dark / System Desktop Experience**: Native Windows, macOS, and Linux builds with automatic OS theme synchronization, WCAG AA/AAA dual-theme semantic color palettes, and crisp geometric brand identity across `16px`–`1024px`.
+
+### Local data and WorkBuddy
+
+Starting with 4.0.5, ZkaliCode stores user configuration, sessions and gateway data under `~/.zkalicode`. It leaves ZCode's `~/.zcode` in place without importing accounts or settings. Project-level `.zcode` files keep their existing meaning. See [WorkBuddy setup](./docs/zkali/workbuddy.md) for the optional Tencent SDK and account-specific model sync.
 
 ---
 
@@ -81,7 +85,7 @@ Prebuilt native installers are built automatically via [GitHub Actions](./.githu
 
 ### 3. Bottom-Bar Model / Custom Provider & Progressive Thinking Effort Controls
 
-> Click the bottom-bar model capsule (`Ctrl+M`) to switch built-in or custom providers (Allin Gateway, OpenCodeZen, Anthropic, OpenAI/Codex, Ollama), search models, manage custom model configs in one click, or drag the **progressive optical effort slider**. Use the standalone effort capsule (`Ctrl+T`) beside it to step smoothly from `Off` through `Low`, `Medium`, `High`, and `Extra High / Max` with escalating 4-bar crystal meters, chromatic sweeps, and starfield particles.
+> Click the bottom-bar model capsule (`Ctrl+M`) to switch built-in or custom providers (Allin Gateway, Anthropic, OpenAI/Codex, Ollama), search models, manage custom model configs in one click, or drag the **progressive optical effort slider**. Use the standalone effort capsule (`Ctrl+T`) beside it to step smoothly from `Off` through `Low`, `Medium`, `High`, and `Extra High / Max` with escalating 4-bar crystal meters, chromatic sweeps, and starfield particles.
 
 ![ZkaliCode Model and Progressive Thinking Effort Controls](./docs/images/zkalicode-model-effort-menu.png)
 
@@ -142,7 +146,7 @@ Every permission level maps directly to the runtime permission engine rather tha
 - **12 Specialist Subagents** (`apps/zcode-cli/packages/zkali-plugin/plugin-source/agents/`): `zkali-recon`, `zkali-web`, `zkali-pwn`, `zkali-reverse`, `zkali-mobile`, `zkali-cloud`, `zkali-ctf`, `zkali-audit`, `zkali-red`, `zkali-blue`, `zkali-proxy`, and `zkali-report`.
 - **10 Zero-Dependency MCP Security Tools (`zkali-toolbox`)**: `zkali_detect`, `zkali_recon_net`, `zkali_http`, `zkali_crypto`, `zkali_payload`, `zkali_binary_inspect`, `zkali_secret_scan`, `zkali_journal`, `zkali_warroom_open`, and `zkali_warroom_snapshot`, paired with an interactive War Room topology panel (`ui://zkali/warroom.html`).
 - **14 Security Skills & 12 Operational Slash Commands** plus **Universal Kernel v31** prompt compaction.
-- **Flexible Model Routing**: Built-in **Allin Gateway** (`:17332`), **OpenCodeZen Pool** (`:17331`), Ollama local endpoints, and custom OpenAI / Anthropic-compatible providers.
+- **Flexible Model Routing**: Built-in **Allin Gateway** (`:17332`), Ollama local endpoints, and custom OpenAI / Anthropic-compatible providers.
 - **Design System Specification**: Formal token and layout specification validated by `@google/design.md` ([docs/zkalicode/DESIGN.md](./docs/zkalicode/DESIGN.md)).
 
 ---

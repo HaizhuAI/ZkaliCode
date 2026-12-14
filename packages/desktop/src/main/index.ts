@@ -1,3 +1,4 @@
+import { ZCODE_DATA_DIR_NAME } from "@zcode/shared/runtime-env";
 import { resolvePreinstalledToolsRelease } from "@zcode/shared/preinstalled-tools";
 import {
   spawnPreinstalledToolsProcess,
@@ -250,11 +251,6 @@ import { createDesktopHelpConfigReader } from "./desktopHelpConfig.js";
 import { registerPlatformIpcHandlers } from "./desktopMainIpcPlatform.js";
 import { createExecutableFileOpenConfirmer } from "@desktop/main/file-open-apps/index.js";
 import { registerAppControlNavigationIpc } from "#src/app-control-navigation/main.js";
-import {
-  ensureZkaliOpencodeZenPool,
-  handleZkaliOpencodeZenPoolRequest,
-  stopZkaliOpencodeZenPool,
-} from "./zkaliOpencodeZenPool.js";
 import {
   ensureZkaliAllinGw,
   handleZkaliAllinRequest,
@@ -666,7 +662,7 @@ async function runBrowserCommandOnView(params: {
 let currentDesktopZoomLevel = 0;
 let currentDesktopWindowSize: DesktopWindowSize | undefined;
 const preloadPath = join(import.meta.dirname, "../preload/index.cjs");
-const settingsFile = join(homedir(), ".zcode", "v2", "setting.json");
+const settingsFile = join(homedir(), ZCODE_DATA_DIR_NAME, "v2", "setting.json");
 let activeAppShutdownPolicy = resolveAppShutdownPolicy("normal", process.platform);
 let activeAppShutdownKind: AppShutdownKind | null = null;
 const WINDOWS_AGENT_FORCE_KILL_TIMEOUT_MS = 2_000;
@@ -1138,7 +1134,6 @@ const webRemoteControlManager = createWebRemoteControlManager({
       }
     },
     migrateLegacyCommonMcp: (payload) => migrateLegacyCommonMcp(payload),
-    zkaliOpencodeZenPoolRequest: (payload) => handleZkaliOpencodeZenPoolRequest(payload),
     zkaliAllinRequest: (payload) => handleZkaliAllinRequest(payload),
     zkaliAllinLogin: (payload) => handleZkaliAllinLogin(payload, { logger }),
   },
@@ -1388,8 +1383,7 @@ async function prepareAppQuit(reason: string, kind: AppShutdownKind = "normal"):
   stopDesktopZCodeDataSizeTelemetry();
   stopDesktopNetworkTelemetry();
   stopRemoteUsageArmsPeriodicSampling();
-  // OpenCodeZen 号池 / Allin 网关子进程随应用退出回收；CLI 拉起的独立实例不受影响。
-  stopZkaliOpencodeZenPool();
+  // Allin 网关子进程随应用退出回收；CLI 拉起的独立实例不受影响。
   stopZkaliAllinGw();
   disposeRendererActionTraceIpc?.();
   disposeRendererActionTraceIpc = undefined;
@@ -2596,10 +2590,7 @@ app.whenReady().then(async () => {
     });
   }
 
-  // zkali OpenCodeZen 免费号池：enabled 时在后台拉起网关进程（已在跑则复用）。
-  // admin/v1 走 zcode:zkali-opencodezen-pool-request IPC 由主进程代理，adminKey 不进 renderer。
-  void ensureZkaliOpencodeZenPool(logger);
-  // zkali Allin 聚合网关：同上（zcode:zkali-allin-request IPC，authKey 不进 renderer）。
+  // Allin 聚合网关由桌面托管，authKey 不进 renderer。
   void ensureZkaliAllinGw(logger);
   registerAppControlNavigationIpc(ipcMain, (contents) => BrowserWindow.fromWebContents(contents));
   // 平台与远控两组 IPC 共用同一确认器，打开可执行类文件时语言跟随当前应用设置。

@@ -1,5 +1,7 @@
 # Tool Change Chain Spec
 
+ZkaliCode 用户级工作流目录及工具说明统一使用 `~/.zkalicode/workflows`。项目工作流仍使用 `.zcode/workflows`。详见[用户目录规格](../zkali-user-root.md)。
+
 工具 schema、顺序与描述是固定字节（tools 段字节进入缓存前缀）：`@zcode/contracts` 里的工具 JSON Schema 都由
 `toToolJsonSchema` 生成，规则见下面「工具 JSON Schema 生成」；core 里的会话控制工具与 ReadTopicResource 直接调用
 zod 的 `toJSONSchema`，ReplyToChannel 的输入 schema 是手写的。属性声明顺序不变；ToolSearch 输入 schema 走同一入口。

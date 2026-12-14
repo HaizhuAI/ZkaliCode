@@ -1,3 +1,4 @@
+import { ZCODE_DATA_DIR_NAME } from "@zcode/shared/runtime-env";
 import { isAbsolute, relative } from "node:path";
 
 import { resolveWorkspacePath } from "../tool/path-policy.js";
@@ -16,6 +17,7 @@ const SENSITIVE_MEMORY_PATH_SEGMENTS = new Set([
   "refs",
   ".claude",
   ".zcode",
+  ZCODE_DATA_DIR_NAME,
   "skills",
   "commands",
   "agents",

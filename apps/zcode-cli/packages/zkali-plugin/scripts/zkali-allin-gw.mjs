@@ -9,10 +9,11 @@
 //   - 鉴权流：设备码 / OAuth loopback / 手动粘贴 三类登录（见 FLOWS）
 //   - 管理面：/admin/* 供桌面设置页经 IPC 桥访问（adminKey 只留在本文件与 main 进程）
 //
-// 配置文件：~/.zcode/zkali-allin.json（0600）
-// 状态文件：~/.zcode/zkali-allin.state.json（端口与密钥，供 seed 探测）
+// 配置文件：~/.zkalicode/zkali-allin.json（0600）
+// 状态文件：~/.zkalicode/zkali-allin.state.json（端口与密钥，供 seed 探测）
 // ===========================================================================
 
+import { createRequire } from "node:module";
 import http from "node:http";
 import https from "node:https";
 import net from "node:net";
@@ -24,10 +25,10 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import zlib from "node:zlib";
 
-const VERSION = "1.1.0";
+const VERSION = "1.2.0";
 const DEFAULT_PORT = 17332;
 const HOST = "127.0.0.1";
-const CONFIG_DIR = join(homedir(), ".zcode");
+const CONFIG_DIR = process.env.ZCODE_HOME?.trim() || join(process.env.ZCODE_DATA_BASE_DIR?.trim() || homedir(), ".zkalicode");
 const CONFIG_PATH = join(CONFIG_DIR, "zkali-allin.json");
 const STATE_PATH = join(CONFIG_DIR, "zkali-allin.state.json");
 const REQUEST_TIMEOUT_MS = 300_000;
@@ -48,19 +49,8 @@ const PROVIDERS = {
                   ua: "zcode", authScheme: "bearer", keyProvider: true,
                   models: ["glm-4.5","glm-4.5-air","glm-4.6","glm-4.7","glm-5","glm-5-turbo","glm-5.1","glm-5.2","glm-5.3","glm-5.3-flash","glm-5.3-flashx"],
                   loginUrl: "https://zcode.z.ai", authFlow: "zcode-cli", authParams: { site: ["zai", "bigmodel"] } },
-  workbuddy:    { name: "腾讯免Key订阅池",  lane: "workbuddy", baseUrl: "https://copilot.tencent.com/v1",
-                  authScheme: "bearer", authFlow: "workbuddy-scan", loginUrl: "https://copilot.tencent.com",
-                  quirks: { "User-Agent": "WorkBuddy/5.9.3 CLI/2.165.0", "X-Requested-With": "XMLHttpRequest",
-                            "X-Product": "SaaS", "X-Agent-Intent": "craft", "X-Agent-Purpose": "conversation",
-                            "X-Agent-Type": "main", "X-Auth-Refresh-Source": "workbuddy" },
-                  models: ["auto","hy4-preview","hy3","hy3-x","DeepSeek-V3.2","DeepSeek-V4-Flash","DeepSeek-V4-Pro",
-                           "GLM-5.1","GLM-5.2","GLM-5.3","glm-5.3-flash","glm-5.3-flashx",
-                           "MiniMax-M3","Kimi-K3","kimi-k2-0905-preview","step-3.5-flash","step-3.5","MiMo-V2.6-Flash"] },
-  "workbuddy-ai": { name: "WorkBuddy 国际版", lane: "workbuddy-ai", baseUrl: "https://www.workbuddy.ai/v2",
-                  authScheme: "workbuddy-ai", authFlow: "webview", loginUrl: "https://www.workbuddy.ai/profile/keys", extractHosts: ["www.workbuddy.ai"],
-                  quirks: { "User-Agent": "WorkBuddy-AI/5.9.3 CLI/2.165.0", "X-Requested-With": "XMLHttpRequest",
-                            "X-Product": "SaaS", "X-Auth-Refresh-Source": "workbuddy-ai" },
-                  models: ["auto","hy4-preview","DeepSeek-V4-Flash","DeepSeek-V4-Pro","GLM-5.3","glm-5.3-flash","MiniMax-M3","Kimi-K3","step-3.5"] },
+  workbuddy: { name: "WorkBuddy 国内版", lane: "workbuddy", authFlow: "buddy-sdk", keyProvider:true, models:[] },
+  "workbuddy-ai": { name: "WorkBuddy 国际版", lane: "workbuddy-ai", authFlow: "buddy-sdk", keyProvider:true, models:[] },
   "trae-cn":    { name: "Trae 国内版",     lane: "trae",    baseUrl: "https://trae-api-cn.mchost.guru",
                   authScheme: "trae-jwt", authFlow: "trae", loginUrl: "https://www.trae.cn",
                   models: ["auto","doubao-seed-1.6","doubao-seed-1.6-flash","deepseek-v3.2","glm-4.7","kimi-k2-0905-preview","MiniMax-M2.1","qwen3-235b"] },
@@ -71,25 +61,15 @@ const PROVIDERS = {
   deepseek_web: { name: "DeepSeek 网页",    lane: "deepseek-web", baseUrl: "https://chat.deepseek.com",
                   authScheme: "bearer", authFlow: "webview", loginUrl: "https://chat.deepseek.com/sign_in", extract: "deepseek", extractHosts: ["chat.deepseek.com"],
                   models: ["deepseek-chat","deepseek-reasoner"] },
-  agentmore:    { name: "AgentMore",        lane: "openai", baseUrl: "https://agentmore.chatglm.cn/api/v1",
-                  authScheme: "bearer", keyProvider: true, placeholder: true, models: ["glm-4.6","glm-4.5"],
-                  authFlow: "webview", loginUrl: "https://agentmore.chatglm.cn/", extractHosts: ["agentmore.chatglm.cn"] },
-  wenxin_web:   { name: "文心网页",          lane: "openai", baseUrl: "https://chat.baidu.com/aichat/api/conversation",
-                  authScheme: "bearer", keyProvider: true, placeholder: true, models: ["ernie-5"],
-                  authFlow: "webview", loginUrl: "https://wappass.baidu.com/passport/?login&u=https%3A%2F%2Fwenxin.baidu.com%2F", extractHosts: ["wenxin.baidu.com", "wappass.baidu.com"] },
-  meoo:         { name: "Meoo",             lane: "openai", baseUrl: "https://meoo.com/api/v1",
-                  authScheme: "bearer", keyProvider: true, placeholder: true, models: ["meoo-1"],
-                  authFlow: "webview", loginUrl: "https://meoo.com", extractHosts: ["meoo.com", "www.meoo.com"] },
+  agentmore: { name: "AgentMore", lane:"openai",baseUrl:"",authScheme:"bearer",keyProvider:true,placeholder:true,models:[] },
+  wenxin_web: { name: "文心网页", lane:"openai",baseUrl:"",authScheme:"bearer",keyProvider:true,placeholder:true,models:[] },
+  meoo: { name: "Meoo", lane:"openai",baseUrl:"",authScheme:"bearer",keyProvider:true,placeholder:true,models:[] },
   raccoon:      { name: "小浣熊",            lane: "raccoon", baseUrl: "https://xiaohuanxiong.com/api/web/llm/v2",
                   authScheme: "bearer", authFlow: "raccoon", loginUrl: "https://xiaohuanxiong.com",
                   quirks: { "Accept": "text/event-stream, application/json" },
                   models: ["sn-glm-5-3","sn-deepseek-v4-flash","sn-deepseek-v4-pro","sn-kimi-k3","sn-minimax-m3"] },
-  runable:      { name: "Runable",          lane: "openai", baseUrl: "https://api.runable.com/v1",
-                  authScheme: "bearer", keyProvider: true, placeholder: true, models: ["runable-1"],
-                  authFlow: "webview", loginUrl: "https://runable.com", extractHosts: ["runable.com", "www.runable.com"] },
-  dangbei:      { name: "当贝",              lane: "openai", baseUrl: "https://ai.dangbei.com/api/v1",
-                  authScheme: "bearer", keyProvider: true, placeholder: true, models: ["dangbei-1"],
-                  authFlow: "webview", loginUrl: "https://ai.dangbei.com/chat", extractHosts: ["ai.dangbei.com", "dangbei.com"] },
+  runable: { name: "Runable", lane:"openai",baseUrl:"",authScheme:"bearer",keyProvider:true,placeholder:true,models:[] },
+  dangbei: { name: "当贝", lane:"openai",baseUrl:"",authScheme:"bearer",keyProvider:true,placeholder:true,models:[] },
   loomy:        { name: "讯飞 Loomy",        lane: "loomy",  baseUrl: "https://loomyad.xunfei.cn/api/v1",
                   authScheme: "bearer", authFlow: "loomy-phone", loginUrl: "https://loomy.xunfei.cn",
                   models: ["spark-x1","spark-v4","auto"] },
@@ -184,8 +164,20 @@ function loadConfig() {
       for (const [id, p] of Object.entries(c.providers || {})) {
         cfg.providers[id] = { enabled: true, baseUrl: PROVIDERS[id]?.baseUrl || "", accounts: [], keys: [], notes: "", ...p };
       }
+      // 旧 Key 数组没有稳定身份，统一为普通账号后才能逐项同步、禁用、删除和测试。
+      for (const [id,pc] of Object.entries(cfg.providers)) {
+        if (!Object.hasOwn(PROVIDERS,id)) continue;
+        if (!Array.isArray(pc.accounts)) throw new Error("invalid accounts");
+        for (const key of (pc.keys || [])) {
+          if (typeof key==="string" && key && !pc.accounts.some(a=>a.access===key)) {
+            pc.accounts.push({id:uid(),type:"key",access:key,enabled:true,fields:{},label:id+" API"});
+          }
+        }
+        pc.keys=[];
+      }
+      cfg.version=VERSION;
       return;
-    } catch {}
+    } catch { throw new Error("Invalid All In configuration. Original file preserved."); }
   }
   cfg = defaultConfig();
   saveConfig();
@@ -193,11 +185,11 @@ function loadConfig() {
 
 function saveConfig() {
   try {
-    const tmp = CONFIG_PATH + ".tmp";
+    const tmp = CONFIG_PATH + "." + process.pid + ".tmp";
     writeFileSync(tmp, JSON.stringify(cfg, null, 2), { mode: 0o600 });
     renameSync(tmp, CONFIG_PATH);
     try { chmodSync(CONFIG_PATH, 0o600); } catch {}
-  } catch {}
+  } catch { throw new Error("allin_config_write_failed"); }
 }
 
 function writeStateFile() {
@@ -231,9 +223,11 @@ function authorized(req) {
   const h = req.headers.authorization || "";
   return h === `Bearer ${cfg.server.authKey}`;
 }
-function abortOnClose(req) {
+function abortOnClose(req, res) {
   const ctl = new AbortController();
-  req.on("close", () => ctl.abort());
+  // Node 正常读完请求体也会触发 request.close，只有响应未完成就断开时才中止上游。
+  res.once("close", () => { if (!res.writableFinished) ctl.abort(); });
+  if (res.destroyed) ctl.abort();
   return ctl.signal;
 }
 function safeJson(text) { try { return JSON.parse(text); } catch { return null; } }
@@ -399,7 +393,8 @@ function upstream(urlStr, { method = "GET", headers = {}, body = null, proxy = n
     });
     const timer = setTimeout(() => req.destroy(new Error(`upstream timeout ${timeoutMs}ms`)), timeoutMs);
     const onAbort = () => req.destroy(new Error("client aborted"));
-    if (signal) { if (signal.aborted) return req.destroy(new Error("client aborted")); signal.addEventListener("abort", onAbort, { once: true }); }
+    req.once("error", (e) => { clearTimeout(timer); reject(e); });
+    if (signal) { if (signal.aborted) return onAbort(); signal.addEventListener("abort", onAbort, { once: true }); }
     req.on("response", (res) => {
       clearTimeout(timer);
       if (signal) signal.removeEventListener("abort", onAbort);
@@ -410,7 +405,6 @@ function upstream(urlStr, { method = "GET", headers = {}, body = null, proxy = n
       res.on("error", reject);
     });
     req.on("timeout", () => req.destroy(new Error(`upstream timeout ${timeoutMs}ms`)));
-    req.on("error", (e) => { clearTimeout(timer); reject(e); });
     if (body) req.write(typeof body === "string" || Buffer.isBuffer(body) ? body : JSON.stringify(body));
     req.end();
   });
@@ -573,7 +567,6 @@ function laneHeaders(pid, account, extra = {}) {
   const token = account?.access || "";
   if (scheme === "bearer") h["authorization"] = `Bearer ${token}`;
   else if (scheme === "x-api-key") h["x-api-key"] = token;
-  else if (scheme === "workbuddy-ai") { h["x-api-key"] = token; if (account?.fields?.userId) h["x-user-id"] = account.fields.userId; }
   else if (scheme === "trae-jwt") { h["authorization"] = `Cloud-IDE-JWT ${token}`; h["x-cloudide-token"] = token; h["x-ide-token"] = token; }
   else if (scheme === "copilot") {
     h["authorization"] = `Bearer ${token}`;
@@ -594,7 +587,7 @@ async function laneOpenai(pid, account, model, body, wantStream, proxy, signal) 
   const upstreamBody = sanitizeBody(body);
   upstreamBody.model = model;
   upstreamBody.stream = wantStream ? true : false;
-  const r = await upstream(`${base}/chat/completions`, {
+  const r = await upstream(base.endsWith("/chat/completions") ? base : base+"/chat/completions", {
     method: "POST",
     headers: laneHeaders(pid, account, { accept: wantStream ? "text/event-stream" : "application/json" }),
     body: JSON.stringify(upstreamBody), proxy, signal, stream: wantStream,
@@ -663,7 +656,7 @@ async function laneAnthropic(pid, account, model, body, wantStream, proxy, signa
   if (body.stop) upstreamBody.stop_sequences = Array.isArray(body.stop) ? body.stop : [body.stop];
   if (body.tools?.length) upstreamBody.tools = body.tools.map((t) => ({ name: t.function?.name, description: t.function?.description || "", input_schema: t.function?.parameters || { type: "object" } }));
   upstreamBody.stream = true; // 上游总是流式，聚合还原
-  const r = await upstream(`${base}/v1/messages`, {
+  const r = await upstream(base.replace(/\/v1$/, "")+"/v1/messages", {
     method: "POST",
     headers: { ...laneHeaders(pid, account, {}), "anthropic-version": "2023-06-01", accept: "text/event-stream" },
     body: JSON.stringify(upstreamBody), proxy, signal, stream: true,
@@ -1331,7 +1324,7 @@ const LANES = {
   openai: laneOpenai, anthropic: laneAnthropic, codex: laneCodex, catpaw: laneCatpaw,
   qoder: laneQoder, "deepseek-web": laneDeepseekWeb, antigravity: laneAntigravity,
   copilot: laneCopilot, cline: laneCline, minimax: laneMinimax,
-  workbuddy: laneViaOpenai, "workbuddy-ai": laneViaOpenai, raccoon: laneViaOpenai,
+  workbuddy: laneBuddy, "workbuddy-ai": laneBuddy, raccoon: laneViaOpenai,
   loomy: laneViaOpenai, trae: laneViaOpenai,
 };
 
@@ -1860,37 +1853,7 @@ const FLOW_DEFS = {
     },
   },
 
-  // WorkBuddy（腾讯免Key订阅池）—— auth/state → auth/token 轮询自动入池
-  // （对齐 LoginActivity.initWorkBuddyAuth / startWorkBuddyPolling）
-  "workbuddy-scan": {
-    async start() {
-      const r = await jsonApi("https://copilot.tencent.com/v2/plugin/auth/state?platform=CLI", {
-        method: "POST", headers: { "content-type": "application/json" }, body: "{}", timeoutMs: 15_000 });
-      const d = r.data?.data || {};
-      if (!d.authUrl || !d.state) throw new Error(`获取腾讯官方授权链接失败 (${r.status}): ${(r.text || "").slice(0, 160)}`);
-      const f = newFlow("workbuddy", "device-poll", { state: d.state, interval: 2500, lastPoll: 0 });
-      return { flowId: f.id, kind: f.kind, authorizeUrl: d.authUrl,
-        instructions: "输入手机号短信验证码或微信登录，完成后自动入池" };
-    },
-    async poll(f) {
-      if (now() - f.data.lastPoll < f.data.interval) return { status: "pending" };
-      f.data.lastPoll = now();
-      const r = await jsonApi(`https://copilot.tencent.com/v2/plugin/auth/token?state=${encodeURIComponent(f.data.state)}`, { timeoutMs: 10_000 });
-      const res = r.data || {};
-      if (res.code !== 0) return { status: "pending" };
-      const data = res.data || {};
-      const token = data.accessToken || data.access_token || data.token || "";
-      if (!token) return { status: "pending" };
-      const who = data.name || data.nickname || data.userId || "WorkBuddy用户";
-      const acc = registerAccount("workbuddy", { label: `workbuddy:${who}`, type: "oauth",
-        access: token, fields: { userId: data.userId || "", name: data.name || data.nickname || "" } });
-      return finishFlow(f, { status: "done", account: maskSensitive(acc) });
-    },
-  },
-
-  // WebView 提取流 —— 桌面端打开内置登录窗口，自动从 cookie/localStorage 提取
-  // 凭据后 POST /admin/accounts 入池；本端只负责给出登录入口地址。
-  // （对齐 APK LoginActivity 的 WebView + 完成入池提取链路）
+  "buddy-sdk": { start: ({provider}) => startBuddyLogin(provider), poll: loopbackPoll },
   webview: {
     async start(input) {
       const pid = input?.provider;
@@ -2042,13 +2005,11 @@ const cursors = new Map(); // pid -> rotation cursor
 
 function allAccounts(pid) {
   const p = providerCfg(pid);
-  const accs = [...(p.accounts || [])];
-  for (const k of p.keys || []) accs.push({ id: `key_${k.slice(-6)}`, label: `key:${redactSecret(k)}`, type: "key", access: k, fields: {}, enabled: true });
-  return accs.filter((a) => a.enabled !== false && a.access);
+  return (p.accounts || []).filter(a=>a.enabled !== false && (a.access || (isBuddy(pid) && a.type==="buddy-session")));
 }
 
-function pickAccount(pid) {
-  const accs = allAccounts(pid).filter((a) => healthOf(a.id).cooldownUntil <= now());
+function pickAccount(pid,model) {
+  const accs = allAccounts(pid).filter(a=>accountModels(pid,a).includes(model) && healthOf(a.id).cooldownUntil<=now());
   if (!accs.length) return null;
   const cur = (cursors.get(pid) || 0) % accs.length;
   cursors.set(pid, cur + 1);
@@ -2075,13 +2036,14 @@ function routeModel(modelStr) {
   const slash = s.indexOf("/");
   if (slash > 0) {
     const pid = s.slice(0, slash), model = s.slice(slash + 1);
-    if (PROVIDERS[pid]) return [{ pid, model }];
+    if (Object.hasOwn(PROVIDERS,pid)) return providerModels(pid).includes(model) ? [{ pid, model }] : [];
   }
-  if (cfg.groups[s]) {
+  if (Object.hasOwn(cfg.groups,s)) {
     const out = [];
     for (const pid of cfg.groups[s].targets || []) {
       if (!providerCfg(pid).enabled) continue;
-      const models = PROVIDERS[pid]?.models || [];
+      const models = providerModels(pid);
+      if (!models.length) continue;
       out.push({ pid, model: models.includes(s) ? s : (models.includes("auto") ? "auto" : models[0]) });
     }
     return out;
@@ -2090,21 +2052,21 @@ function routeModel(modelStr) {
   const out = [];
   for (const [pid, def] of Object.entries(PROVIDERS)) {
     if (!providerCfg(pid).enabled) continue;
-    if ((def.models || []).includes(s)) out.push({ pid, model: s });
+    if (providerModels(pid).includes(s)) out.push({ pid, model: s });
   }
-  if (!out.length && s !== "auto") return routeModel("auto").filter((c) => c.pid !== undefined);
   return out;
 }
 
 function availableModels() {
+  if (cfg.enabled===false) return [];
   const out = [];
   for (const [pid, def] of Object.entries(PROVIDERS)) {
     const pc = providerCfg(pid);
     if (!pc.enabled) continue;
-    for (const m of def.models || []) out.push({ id: `${pid}/${m}`, provider: pid, model: m, owned_by: `allin/${pid}` });
+    for (const m of providerModels(pid)) out.push({ id: `${pid}/${m}`, provider: pid, model: m, owned_by: `allin/${pid}` });
   }
   for (const [gid, g] of Object.entries(cfg.groups)) {
-    out.push({ id: gid, group: true, display: g.display, targets: g.targets });
+    if (routeModel(gid).length) out.push({ id: gid, group: true, display: g.display, targets: g.targets });
   }
   return out;
 }
@@ -2134,22 +2096,37 @@ function writeError(res, status, message, type = "upstream_error") {
 // 单次尝试：返回 "done" | {retry:true}
 async function attemptOnce(req, res, target, body, wantStream, signal) {
   const lane = LANES[providerDef(target.pid)?.lane || "openai"] || laneOpenai;
-  const account = pickAccount(target.pid);
+  const account = pickAccount(target.pid,target.model);
   if (!account) return { status: 503, errorText: `${target.pid}: 无可用账号（全部冷却或未添加）` };
   const proxy = parseProxyUrl(account.proxy || account.fields?.proxy || null);
   let out;
   try {
     out = await lane(target.pid, account, target.model, body, wantStream, proxy, signal);
   } catch (e) {
-    markFailure(account.id, 30_000, e.message);
-    return { status: 502, errorText: `${target.pid}/${target.model}: ${e.message}`, retryable: true };
+    markFailure(account.id, 30_000, diagnostic(0,e));
+    return { status: 502, errorText: diagnostic(0,e), retryable: true };
   }
   const r = out.response || {};
   const status = out.status ?? r.status ?? 500;
   if (status === 200) {
+    if (out.kind==="openai-sse" && !/text\/event-stream/i.test(r.headers?.["content-type"] || "")) {
+      // 部分兼容接口忽略 stream=true，返回 JSON。验证有效结果后转换为标准事件。
+      const payload=safeJson((await collectStream(r.stream,STREAM_STALL_MS,signal)).toString("utf8"));
+      const choice=payload?.choices?.[0];
+      if(payload?.error || !choice?.message) return {status:502,errorText:"invalid_completion"};
+      markSuccess(account.id);
+      writeResult(res,{text:choice.message.content||"",reasoning:choice.message.reasoning_content,toolCalls:choice.message.tool_calls,finish:choice.finish_reason,usage:payload.usage},target.model,true);
+      return {done:true};
+    }
+    if (out.kind==="openai-json") {
+      const data=safeJson(r.body?.toString("utf8") || "");
+      if (data?.error || !data?.choices?.[0]?.message) return {status:502,errorText:"invalid_completion"};
+    }
     markSuccess(account.id);
     if (out.kind === "openai-sse") {
       res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
+      res.once("close", () => r.stream.destroy());
+      r.stream.once("error", () => res.destroy());
       r.stream.pipe(res);
       return { done: true };
     }
@@ -2161,9 +2138,9 @@ async function attemptOnce(req, res, target, body, wantStream, signal) {
     return { done: true };
   }
   // 失败路径
-  let errText = out.errorText || "";
-  if (!errText && r.body) errText = r.body.toString("utf8").slice(0, 400);
-  if (!errText && r.stream) { try { errText = (await collectStream(r.stream, 5000)).toString("utf8").slice(0, 400); } catch {} }
+  // 上游错误可能回显请求或密钥，管理页和调用方只接收状态分类。
+  if (r.stream) r.stream.destroy();
+  const errText = diagnostic(status);
   if (status === 401 || status === 403 || status === 429 || status >= 500) {
     markFailure(account.id, cooldownMsFor(status), errText || `HTTP ${status}`);
     return { status, errorText: `${target.pid}/${target.model}: HTTP ${status} ${errText}`, retryable: true };
@@ -2203,13 +2180,14 @@ function adminState() {
     providers[pid] = {
       name: def.name, lane: def.lane, enabled: !!pc.enabled, baseUrl: pc.baseUrl || def.baseUrl,
       authFlow: def.authFlow || (def.keyProvider ? "key" : "manual-token"),
-      loginUrl: def.loginUrl, models: def.models || [], keyProvider: !!def.keyProvider,
+      sdkInstalled: isBuddy(pid) ? existsSync(join(buddyModule,"package.json")) : undefined,
+      loginUrl: def.loginUrl, models: providerModels(pid), keyProvider: !!def.keyProvider,
       extractHosts: def.extractHosts || [], extract: def.extract || null,
       authParams: def.authParams || null,
-      placeholder: !!def.placeholder,
+      placeholder: needsEndpoint(pid), customEndpoint: !!def.placeholder,
       accounts: (pc.accounts || []).map((a) => ({
         id: a.id, label: a.label, type: a.type, access: redactSecret(a.access),
-        fields: maskSensitive(a.fields || {}), proxy: redactProxyUrl(a.proxy), enabled: a.enabled !== false,
+        models: accountModels(pid,a), syncedAt:a.syncedAt, proxy: redactProxyUrl(a.proxy), enabled: a.enabled !== false,
         createdAt: a.createdAt, health: healthOf(a.id),
       })),
       keys: (pc.keys || []).map((k) => redactSecret(k)),
@@ -2230,46 +2208,208 @@ function findAccount(id) {
   return null;
 }
 
-async function testAccount(id, signal) {
-  const found = findAccount(id);
-  if (!found) return { ok: false, error: "account not found" };
-  const { pid, account } = found;
-  const def = providerDef(pid);
-  const model = (def.models || [])[0] || "auto";
-  const t0 = now();
+// WorkBuddy 只让官方 SDK 管理交互登录。网关持有登录引用，不解析浏览器存储。
+const buddyRoot = join(CONFIG_DIR, "integrations", "workbuddy");
+const buddyModule = join(buddyRoot, "node_modules", "@tencent-ai", "agent-sdk");
+const isBuddy = (pid) => pid === "workbuddy" || pid === "workbuddy-ai";
+function buddyOptions(pid, account) {
+  const env = { ...process.env, CODEBUDDY_INTERNET_ENVIRONMENT: pid === "workbuddy" ? "internal" : "public" };
+  for (const key of ["CODEBUDDY_AUTH_TOKEN", "CODEBUDDY_API_KEY", "CODEBUDDY_BASE_URL", "CODEBUDDY_CUSTOM_HEADERS", "CODEBUDDY_CODE_PATH"]) env[key] = undefined;
+  if (account?.type === "key") env.CODEBUDDY_API_KEY = account.access;
+  return {
+    environment: pid === "workbuddy" ? "internal" : "external",
+    executable: process.execPath, env, cwd: buddyRoot, tools: [], allowedTools: [],
+    strictMcpConfig: true, mcpServers: {}, permissionMode: "dontAsk", settingSources: [],
+    persistSession: false, maxTurns: 1,
+    canUseTool: async () => ({ behavior: "deny", message: "Text-only model connection" }),
+  };
+}
+function buddySdk() {
+  if (!existsSync(join(buddyModule, "package.json"))) throw new Error("sdk_missing");
+  return createRequire(import.meta.url)(buddyModule);
+}
+async function withBuddy(pid, account, signal, operation) {
+  if (!["buddy-session", "key"].includes(account.type)) throw new Error("login_required");
+  if (signal?.aborted) throw new Error("cancelled");
+  const session = buddySdk().unstable_v2_createSession(buddyOptions(pid, account));
+  const cancel = () => session.close();
+  signal?.addEventListener("abort", cancel, {once:true});
   try {
-    const lane = LANES[def.lane] || laneOpenai;
-    const out = await lane(pid, account, model, { model, messages: [{ role: "user", content: "hi" }], max_tokens: 8 }, false, parseProxyUrl(account.proxy), signal);
-    const ms = now() - t0;
-    const status = out.status ?? out.response?.status ?? 0;
-    if (status === 200) { markSuccess(id); return { ok: true, ms, provider: pid, model }; }
-    let err = out.errorText || out.response?.body?.toString?.("utf8")?.slice(0, 200) || `HTTP ${status}`;
-    if (out.response?.stream) { try { err = (await collectStream(out.response.stream, 5000)).toString("utf8").slice(0, 200); } catch {} }
-    return { ok: false, ms, status, error: err };
-  } catch (e) {
-    return { ok: false, ms: now() - t0, error: String(e.message || e).slice(0, 300) };
+    return await operation(session);
+  } finally {
+    signal?.removeEventListener("abort", cancel);
+    session.close();
   }
 }
+async function laneBuddy(pid, account, model, body, _stream, _proxy, signal) {
+  // 只传递当前请求的文本，不给 SDK 本机工作目录或工具执行权限。
+  return withBuddy(pid, account, signal, async session => {
+    await session.setModel(model);
+    await session.send(flattenPrompt(body.messages));
+    for await (const packet of session.stream()) {
+      if (packet.type !== "result") continue;
+      if (packet.is_error || packet.subtype !== "success" || !packet.result?.trim()) {
+        return { kind: "result", status: 502, errorText: "model_call_failed" };
+      }
+      return { kind: "result", status: 200, result: {text:packet.result, finish:"stop",
+        usage: {prompt_tokens:packet.usage?.input_tokens ?? 0, completion_tokens:packet.usage?.output_tokens ?? 0}} };
+    }
+    throw new Error("empty_response");
+  });
+}
+async function startBuddyLogin(pid) {
+  const sdk = buddySdk();
+  const f = newFlow(pid, "device-poll");
+  // 已登录时 SDK 直接完成，首次登录则在官方回调给出地址时交由系统浏览器接手。
+  return new Promise((resolve) => {
+    const started = {flowId:f.id,kind:f.kind};
+    const fail = () => {
+      f.result = {status:"failed", error:"login_required"};
+      resolve(started);
+    };
+    sdk.unstable_v2_authenticate({
+      ...buddyOptions(pid), timeout:300000,
+      onAuthUrl: ({authUrl}) => {
+        if (!FLOWS.has(f.id)) return;
+        const url = new URL(authUrl);
+        if (url.protocol !== "https:" || url.username || url.password ||
+            !/(^|\.)(workbuddy\.ai|codebuddy\.ai|tencent\.com|codebuddy\.cn)$/i.test(url.hostname)) {
+          fail();return;
+        }
+        resolve({...started,authorizeUrl:url.href});
+      }
+    }).then(async () => {
+      if (!FLOWS.has(f.id) || f.result) return;
+      const pc = providerCfg(pid);
+      let account = pc.accounts.find(a => a.type === "buddy-session");
+      if (!account) account = registerAccount(pid, { type:"buddy-session", label:providerDef(pid).name });
+      account.enabled = true;
+      delete account.models;
+      saveConfig();
+      resolve(started);
+      const synced = await probeProvider(pid, AbortSignal.timeout(40000), account.id);
+      f.result = {status:"done", account:{id:account.id}, syncError:synced.error};
+    }).catch(fail);
+  });
+}
 
-// 探测 openai 兼容上游 /models
-async function probeProvider(pid, signal) {
-  const def = providerDef(pid);
-  const account = pickAccount(pid);
-  const base = (providerCfg(pid).baseUrl || def.baseUrl || "").replace(/\/+$/, "");
-  if (!base) return { ok: false, error: "no baseUrl" };
-  const headers = account ? laneHeaders(pid, account, {}) : { ...providerQuirks(pid) };
-  const t0 = now();
+function normalizeModels(list) {
+  if (!Array.isArray(list)) return [];
+  const ids = new Set();
+  for (const entry of list) {
+    if (entry?.disabled || entry?.enabled === false || entry?.available === false) continue;
+    const id = typeof entry === "string" ? entry : entry?.id ?? entry?.modelId ?? entry?.value;
+    if (typeof id !== "string" || !id.trim() || id.length>256 || /[\s?#\\\x00-\x1f]/u.test(id.trim()) || id.startsWith("-")) continue;
+    ids.add(id.trim());
+  }
+  return [...ids];
+}
+function accountModels(pid, a) {
+  return a.models ?? providerCfg(pid).models ?? providerDef(pid)?.models ?? [];
+}
+function needsEndpoint(pid) {
+  return Boolean(providerDef(pid)?.placeholder && !providerCfg(pid).endpointConfigured);
+}
+
+function validEndpoint(value) {
   try {
-    const r = await jsonApi(`${base}/models`, { headers, signal, timeoutMs: 15_000, proxy: parseProxyUrl(account?.proxy) });
-    const models = Array.isArray(r.data?.data) ? r.data.data.map((m) => m.id).filter(Boolean) : null;
-    return { ok: r.status === 200, ms: now() - t0, status: r.status, models, error: r.status === 200 ? null : (r.text || "").slice(0, 160) };
-  } catch (e) { return { ok: false, ms: now() - t0, error: String(e.message || e).slice(0, 200) }; }
+    const url=new URL(value);
+    if (url.search || url.hash || url.username || url.password) return false;
+    return url.protocol==="https:" || (url.protocol==="http:" && ["localhost","127.0.0.1","[::1]"].includes(url.hostname));
+  } catch {return false;}
+}
+
+function providerModels(pid) {
+  if (!Object.hasOwn(PROVIDERS,pid) || !providerCfg(pid).enabled || needsEndpoint(pid)) return [];
+  return [...new Set(allAccounts(pid).flatMap(a=>accountModels(pid,a)))];
+}
+function diagnostic(status, error) {
+  if (status===401) return "login_required";
+  if (status===403) return "access_denied";
+  if (status===429) return "rate_limit";
+  if (status===404) return "endpoint_not_found";
+  if (status>=500) return "upstream_error";
+  if (status>=400) return "request_rejected";
+  if (/login|log in|authenticat|unauthorized|未登录|登录失效/i.test(error?.message)) return "login_required";
+  if (/timeout|timed out/i.test(error?.message)) return "timeout";
+  if (["sdk_missing","empty_response","cancelled","model_call_failed","login_required"].includes(error?.message)) return error.message;
+  return "connection_failed";
+}
+const probes = new Map();
+async function probeProvider(pid, signal, accountId) {
+  const def = providerDef(pid);
+  if (!Object.hasOwn(PROVIDERS,pid) || needsEndpoint(pid) || !providerCfg(pid).enabled) return {ok:false,error:"provider_unavailable"};
+  const account = allAccounts(pid).find(a=>!accountId || a.id===accountId);
+  if (!account) return {ok:false,error:"account_missing"};
+  const op = Symbol();
+  probes.set(account.id,op);
+  const t0 = now();
+  const base = (providerCfg(pid).baseUrl || def.baseUrl || "").replace(/\/+$/, "");
+  try {
+    let entries;
+    if (isBuddy(pid)) {
+      entries = await withBuddy(pid,account,signal,async session=>{
+        await session.connect();
+        return session.getAvailableModelsRaw();
+      });
+    } else {
+      if (!["openai","anthropic","copilot","cline","minimax"].includes(def.lane)) return {ok:false,error:"manual_models"};
+      const anthropic = def.lane === "anthropic";
+      const headers = laneHeaders(pid, def.lane==="copilot" ? {...account,access:await ensureCopilotToken(account,parseProxyUrl(account.proxy))} : account,
+          anthropic ? {"anthropic-version":"2023-06-01"} : {});
+      const catalogBase = anthropic && !base.endsWith("/v1") ? base+"/v1" : base.replace(/\/chat\/completions$/, "");
+      const r = await jsonApi(catalogBase+"/models", {headers,signal,timeoutMs:15000,proxy:parseProxyUrl(account.proxy)});
+      if (r.status!==200 || r.data?.error) return {ok:false,status:r.status,error:diagnostic(r.status)};
+      entries = r.data?.data?.models ?? r.data?.data ?? r.data?.models ?? r.data;
+    }
+    const models = normalizeModels(entries);
+    if (!models.length) return {ok:false,error:"empty_catalog"};
+    if (signal?.aborted || probes.get(account.id)!==op || findAccount(account.id)?.account!==account) return {ok:false,error:"cancelled"};
+    account.models=models;
+    account.syncedAt=now();
+    saveConfig();
+    return {ok:true,ms:now()-t0,models};
+  } catch (error) {
+    return {ok:false,error:diagnostic(0,error)};
+  } finally {
+    if (probes.get(account.id)===op) probes.delete(account.id);
+  }
+}
+function hasAnswer(out) {
+  const value = out.kind==="result" ? out.result : safeJson(out.response?.body?.toString("utf8") || "")?.choices?.[0]?.message;
+  const text = value?.text ?? value?.content;
+  return Boolean(typeof text==="string" ? text.trim() : Array.isArray(text) && text.some(part=>part?.text?.trim()));
+}
+async function testAccount(id, signal, selected) {
+  const found = findAccount(id);
+  if (!found) return {ok:false,error:"account_missing"};
+  const {pid,account}=found;
+  const def=providerDef(pid);
+  if (!providerCfg(pid).enabled || needsEndpoint(pid) || !allAccounts(pid).includes(account)) return {ok:false,error:"provider_unavailable"};
+  const models=accountModels(pid,account);
+  const model=selected || models[0];
+  if (!model || !models.includes(model)) return {ok:false,error:"model_unavailable"};
+  const t0=now();
+  try {
+    const lane=LANES[def.lane];
+    const testBody={model,messages:[{role:"user",content:"Reply only OK"}]};
+    const out=await lane(pid,account,model,testBody,false,parseProxyUrl(account.proxy),signal);
+    const status=out.status ?? out.response?.status ?? 0;
+    out.response?.stream?.destroy();
+    if (status===200 && hasAnswer(out)) {
+      markSuccess(id);
+      return {ok:true,ms:now()-t0,provider:pid,model};
+    }
+    return {ok:false,status,model,error:status===200?"empty_response":diagnostic(status)};
+  } catch(error) {
+    return {ok:false,model,error:diagnostic(0,error)};
+  }
 }
 
 async function adminRoute(req, res, path, query) {
   const segs = path.split("/").filter(Boolean); // ["admin", ...]
   const method = req.method;
-  const signal = abortOnClose(req);
+  const signal = abortOnClose(req, res);
 
   if (method === "GET" && path === "/admin/state") return sendJson(res, 200, adminState());
   // POST /admin/enabled {enabled} —— 关：写配置并标记 state 停止，宿主不再自动拉起
@@ -2288,18 +2428,22 @@ async function adminRoute(req, res, path, query) {
   }
   if (method === "GET" && path === "/admin/models") return sendJson(res, 200, { models: availableModels() });
   if (method === "GET" && path === "/admin/providers") {
-    return sendJson(res, 200, { providers: Object.entries(PROVIDERS).map(([id, d]) => ({ id, name: d.name, lane: d.lane, enabled: !!providerCfg(id).enabled, authFlow: d.authFlow || (d.keyProvider ? "key" : "manual-token"), loginUrl: d.loginUrl, models: d.models, placeholder: !!d.placeholder, extractHosts: d.extractHosts || [], authParams: d.authParams || null, baseUrl: providerCfg(id).baseUrl || d.baseUrl })) });
+    return sendJson(res, 200, { providers: Object.entries(PROVIDERS).map(([id, d]) => ({ id, name: d.name, lane: d.lane, enabled: !!providerCfg(id).enabled, authFlow: d.authFlow || (d.keyProvider ? "key" : "manual-token"), loginUrl: d.loginUrl, models: providerModels(id), placeholder: needsEndpoint(id), extractHosts: d.extractHosts || [], authParams: d.authParams || null, baseUrl: providerCfg(id).baseUrl || d.baseUrl })) });
   }
 
   // PATCH /admin/providers/:pid {enabled, baseUrl}
   if (method === "PATCH" && segs[1] === "providers" && segs[2]) {
     const pid = segs[2];
-    if (!PROVIDERS[pid]) return sendJson(res, 404, { error: "unknown provider" });
+    if (!Object.hasOwn(PROVIDERS,pid)) return sendJson(res, 404, { error: "unknown provider" });
     const b = safeJson((await readBody(req)).toString()) || {};
     const pc = providerCfg(pid);
+    if (typeof b.baseUrl === "string" && pc.baseUrl!==b.baseUrl) {
+      if (!validEndpoint(b.baseUrl) || isBuddy(pid)) return sendJson(res,400,{error:"invalid_endpoint"});
+      if (pc.accounts.length) return sendJson(res,400,{error:"remove_accounts_before_changing_endpoint"});
+      pc.baseUrl = b.baseUrl;
+      pc.endpointConfigured = true;
+    }
     if (b.enabled !== undefined) pc.enabled = !!b.enabled;
-    if (typeof b.baseUrl === "string" && b.baseUrl) pc.baseUrl = b.baseUrl;
-    if (typeof b.chatUrl === "string") pc.chatUrl = b.chatUrl;
     saveConfig();
     return sendJson(res, 200, { ok: true });
   }
@@ -2308,7 +2452,8 @@ async function adminRoute(req, res, path, query) {
   if (method === "POST" && path === "/admin/accounts") {
     const b = safeJson((await readBody(req)).toString()) || {};
     const pid = b.provider;
-    if (!PROVIDERS[pid]) return sendJson(res, 400, { error: "unknown provider" });
+    if (!Object.hasOwn(PROVIDERS,pid)) return sendJson(res, 400, { error: "unknown provider" });
+    if (isBuddy(pid)||needsEndpoint(pid)) return sendJson(res,400,{error:"login_required"});
     if (!b.access) return sendJson(res, 400, { error: "missing access/token" });
     const acc = registerAccount(pid, { label: b.label, access: String(b.access).trim(), type: b.type || "token", fields: b.fields || {}, proxy: b.proxy || null });
     // 登录窗口提取成功：把该供应商进行中的 webview 流标记为完成，让正在轮询的 UI 收尾
@@ -2324,16 +2469,17 @@ async function adminRoute(req, res, path, query) {
   if (method === "POST" && path === "/admin/keys") {
     const b = safeJson((await readBody(req)).toString()) || {};
     const pid = b.provider;
-    if (!PROVIDERS[pid]) return sendJson(res, 400, { error: "unknown provider" });
+    if (!Object.hasOwn(PROVIDERS,pid)) return sendJson(res, 400, { error: "unknown provider" });
     const pc = providerCfg(pid);
-    pc.keys = pc.keys || [];
-    let added = 0;
-    for (const k of Array.isArray(b.keys) ? b.keys : String(b.keys || "").split("\n")) {
-      const key = String(k).trim();
-      if (key && !pc.keys.includes(key)) { pc.keys.push(key); added++; }
+    if (needsEndpoint(pid)) return sendJson(res,400,{error:"endpoint_not_found"});
+    let added=0;
+    for (const raw of Array.isArray(b.keys) ? b.keys : String(b.keys || "").split("\n")) {
+      const key=String(raw).trim();
+      if (!key || pc.accounts.some(a=>a.access===key)) continue;
+      registerAccount(pid,{access:key,type:"key"});
+      added++;
     }
-    saveConfig();
-    return sendJson(res, 200, { ok: true, added, total: pc.keys.length });
+    return sendJson(res,200,{ok:true,added,total:pc.accounts.length});
   }
 
   // PATCH /admin/accounts/:id {label, enabled, proxy, fields}
@@ -2342,10 +2488,21 @@ async function adminRoute(req, res, path, query) {
     if (!found) return sendJson(res, 404, { error: "account not found" });
     const b = safeJson((await readBody(req)).toString()) || {};
     const a = found.account;
+    probes.delete(a.id);
+    if (b.models!==undefined) {
+      const models=normalizeModels(b.models);
+      if (!models.length || isBuddy(found.pid)) return sendJson(res,400,{error:"invalid_models"});
+      a.models=models;
+      delete a.syncedAt;
+    }
     if (b.label !== undefined) a.label = String(b.label);
     if (b.enabled !== undefined) a.enabled = !!b.enabled;
     if (b.proxy !== undefined) a.proxy = b.proxy || null;
-    if (b.access !== undefined && b.access) a.access = String(b.access).trim();
+    if (b.access !== undefined && b.access) {
+      a.access = String(b.access).trim();
+      delete a.models; delete a.syncedAt;
+      health.delete(a.id);
+    }
     if (b.fields && typeof b.fields === "object") a.fields = { ...(a.fields || {}), ...b.fields };
     saveConfig();
     return sendJson(res, 200, { ok: true });
@@ -2354,6 +2511,7 @@ async function adminRoute(req, res, path, query) {
   if (method === "DELETE" && segs[1] === "accounts" && segs[2]) {
     const found = findAccount(segs[2]);
     if (!found) return sendJson(res, 404, { error: "account not found" });
+    probes.delete(segs[2]); health.delete(segs[2]);
     const pc = providerCfg(found.pid);
     pc.accounts = pc.accounts.filter((x) => x.id !== segs[2]);
     saveConfig();
@@ -2369,13 +2527,15 @@ async function adminRoute(req, res, path, query) {
 
   // POST /admin/accounts/:id/test
   if (method === "POST" && segs[1] === "accounts" && segs[3] === "test") {
-    const r = await testAccount(segs[2], signal);
+    const b=safeJson((await readBody(req)).toString()) || {};
+    const r = await testAccount(segs[2], AbortSignal.any([signal,AbortSignal.timeout(75000)]), b.model);
     return sendJson(res, 200, r);
   }
 
   // POST /admin/providers/:pid/probe
   if (method === "POST" && segs[1] === "providers" && segs[3] === "probe") {
-    const r = await probeProvider(segs[2], signal);
+    const b=safeJson((await readBody(req)).toString()) || {};
+    const r = await probeProvider(segs[2], AbortSignal.any([signal,AbortSignal.timeout(45000)]),b.accountId);
     return sendJson(res, 200, r);
   }
 
@@ -2384,7 +2544,7 @@ async function adminRoute(req, res, path, query) {
     const b = safeJson((await readBody(req)).toString()) || {};
     const pid = b.provider;
     const def = providerDef(pid);
-    if (!def) return sendJson(res, 400, { error: "unknown provider" });
+    if (!Object.hasOwn(PROVIDERS,pid)) return sendJson(res, 400, { error: "unknown provider" });
     const flowKind = def.authFlow || (def.keyProvider ? "key" : "manual-token");
     const def2 = FLOW_DEFS[flowKind] || FLOW_DEFS["manual-token"];
     try {
@@ -2451,7 +2611,7 @@ async function adminRoute(req, res, path, query) {
   }
   if (method === "PUT" && segs[1] === "quirks" && segs[2]) {
     const pid = segs[2];
-    if (!PROVIDERS[pid]) return sendJson(res, 404, { error: "unknown provider" });
+    if (!Object.hasOwn(PROVIDERS,pid)) return sendJson(res, 404, { error: "unknown provider" });
     const b = safeJson((await readBody(req)).toString()) || {};
     cfg.quirks[pid] = b.headers && typeof b.headers === "object" ? b.headers : {};
     saveConfig();
@@ -2536,20 +2696,22 @@ const server = http.createServer(async (req, res) => {
   const u = new URL(req.url, `http://${HOST}`);
   const path = u.pathname;
   try {
-    if (path === "/health") return sendJson(res, 200, { ok: true, version: VERSION });
+    if (path === "/health") return sendJson(res, 200, { ok: true, service:"zkalicode-allin", pid:process.pid, version: VERSION });
     if (path.startsWith("/admin")) {
       if (!authorized(req)) return sendJson(res, 401, { error: "unauthorized" });
       return await adminRoute(req, res, path, u.searchParams);
     }
+    if (path.startsWith("/v1/") && !authorized(req) && req.headers["x-api-key"]!==cfg.server.authKey) return writeError(res,401,"unauthorized");
+    if (cfg.enabled===false && path.startsWith("/v1/") && path!=="/v1/models") return writeError(res,503,"gateway_disabled");
     if (path === "/v1/models") {
-      const models = availableModels().map((m) => ({ id: m.id, object: "model", created: Math.floor(now() / 1000), owned_by: m.owned_by || "allin", ...(m.group ? { group: true, targets: m.targets } : {}) }));
+      const models = availableModels().map((m) => ({ id: m.id, object: "model", created: Math.floor(now() / 1000), owned_by: m.owned_by || "allin", ...(isBuddy(m.provider)?{supports_tool_call:false}:{}), ...(m.group ? { group: true, targets: m.targets } : {}) }));
       return sendJson(res, 200, { object: "list", data: models });
     }
     if (path === "/v1/chat/completions" && req.method === "POST") {
       const raw = await readBody(req, cfg.guard.maxBodyBytes || MAX_BODY_BYTES);
       const body = safeJson(raw.toString("utf8"));
       if (!body?.messages?.length) return writeError(res, 400, "missing messages", "invalid_request");
-      return await dispatchChat(req, res, body, body.stream === true, abortOnClose(req));
+      return await dispatchChat(req, res, body, body.stream === true, abortOnClose(req, res));
     }
     if (path === "/v1/messages" && req.method === "POST") {
       const raw = await readBody(req, cfg.guard.maxBodyBytes || MAX_BODY_BYTES);
@@ -2561,11 +2723,11 @@ const server = http.createServer(async (req, res) => {
       if (!candidates.length) return writeError(res, 400, `无法路由模型 "${openaiBody.model}"`);
       const errors = [];
       for (const target of candidates.slice(0, 5)) {
-        const account = pickAccount(target.pid);
-        if (!account) { errors.push(`${target.pid}: 无可用账号`); break; }
+        const account = pickAccount(target.pid,target.model);
+        if (!account) { errors.push("account_missing"); continue; }
         const lane = LANES[providerDef(target.pid)?.lane || "openai"] || laneOpenai;
         try {
-          const out = await lane(target.pid, account, target.model, { ...openaiBody, stream: false }, false, parseProxyUrl(account.proxy), abortOnClose(req));
+          const out = await lane(target.pid, account, target.model, { ...openaiBody, stream: false }, false, parseProxyUrl(account.proxy), abortOnClose(req, res));
           const status = out.status ?? out.response?.status ?? 500;
           if (status === 200) {
             markSuccess(account.id);
@@ -2595,7 +2757,7 @@ const server = http.createServer(async (req, res) => {
           errors.push(`${target.pid}/${target.model}: HTTP ${status}`);
           if (status === 401 || status === 403 || status === 429 || status >= 500) { markFailure(account.id, cooldownMsFor(status), `HTTP ${status}`); continue; }
           break;
-        } catch (e) { errors.push(String(e.message || e).slice(0, 160)); markFailure(account.id, 30_000, e.message); }
+        } catch (e) { errors.push(diagnostic(0,e)); markFailure(account.id, 30_000, diagnostic(0,e)); }
       }
       return writeError(res, 502, `全部候选失败：\n${errors.slice(-4).join("\n")}`);
     }
@@ -2614,7 +2776,7 @@ function main() {
   loadConfig();
   server.listen(cfg.server.port, HOST, () => {
     writeStateFile();
-    console.log(`[zkali-allin] gateway v${VERSION} on http://${HOST}:${cfg.server.port} (admin key: ${cfg.server.authKey.slice(0, 4)}***)`);
+    console.log(`[zkali-allin] gateway v${VERSION} on http://${HOST}:${cfg.server.port}`);
   });
   server.on("error", (e) => {
     if (e.code === "EADDRINUSE") {

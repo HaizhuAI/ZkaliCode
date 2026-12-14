@@ -59,7 +59,7 @@ test("resolves the development ZCode Built-in Config and shared Personal Config"
   assertActiveConfigPath(prepared[ZCODE_BUILTIN_PROVIDER_CONFIG_FILE_ENV], join(root, "home"));
   assert.equal(
     prepared[ZCODE_PERSONAL_PROVIDER_CONFIG_FILE_ENV],
-    join(root, "home/.zcode/v2/provider_config.json"),
+    join(root, "home/.zkalicode/v2/provider_config.json"),
   );
   const activeFilePath = prepared[ZCODE_BUILTIN_PROVIDER_CONFIG_FILE_ENV];
 
@@ -87,6 +87,24 @@ test("resolves the development ZCode Built-in Config and shared Personal Config"
     await realpath(zcodeBuiltinFilePath),
   );
   await assert.rejects(access(join(dirname(activeFilePath!), "zcode-builtin-refresh.json")));
+});
+
+test("keeps explicit ZCODE_HOME distinct from ZCODE_DATA_BASE_DIR and skips legacy data", async () => {
+  const base = await temporaryDirectory();
+  const home = join(base, "custom home");
+  const prepared = await prepareCliProviderRuntimeEnv({
+    argv: ["tui"],
+    env: { ZCODE_DATA_BASE_DIR: base, ZCODE_HOME: home },
+    sea: { isSea: () => true, getAsset: () => EMPTY_RELEASE },
+    appVersion: "test-version",
+    platform: "test-platform",
+  });
+  assert.equal(
+    prepared[ZCODE_PERSONAL_PROVIDER_CONFIG_FILE_ENV],
+    join(home, "v2", "provider_config.json"),
+  );
+  await assert.rejects(access(join(base, ".zcode")));
+  await assert.rejects(access(join(base, ".zkalicode")));
 });
 
 test("materializes the SEA config in the fixed environment resource path, separate from downloads", async () => {
@@ -120,7 +138,7 @@ test("materializes the SEA config in the fixed environment resource path, separa
   assert.equal(reads, 1);
   const resource = join(
     root,
-    ".zcode",
+    ".zkalicode",
     "v2",
     "runtime",
     "provider",
@@ -163,7 +181,7 @@ function assertActiveConfigPath(filePath: string | undefined, dataBaseDir: strin
   // 不能用斜杠正则误拒绝 Windows；逐层校验仍包含环境、平台、版本和 Endpoint。
   assert.equal(
     dirname(dirname(filePath)),
-    join(dataBaseDir, ".zcode", "v2", "runtime", "provider", "test-platform", "test-version"),
+    join(dataBaseDir, ".zkalicode", "v2", "runtime", "provider", "test-platform", "test-version"),
   );
   assert.match(basename(dirname(filePath)), /^endpoint-[a-f0-9]{32}$/u);
   assert.equal(basename(filePath), "zcode-builtin.json");

@@ -1,3 +1,4 @@
+import { ZCODE_DATA_DIR_NAME } from "@zcode/shared/runtime-env";
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, realpath, rename, rm } from "node:fs/promises";
 import { dirname, join, posix } from "node:path";
@@ -52,7 +53,7 @@ interface ResolvedUserSkill {
 }
 
 function getCliConfigPath(): string {
-  return join(resolveUserHomeDir(), ".zcode", "cli", "config.json");
+  return join(resolveUserHomeDir(), ZCODE_DATA_DIR_NAME, "cli", "config.json");
 }
 
 function normalizeSkillConfigPath(path: string): string {

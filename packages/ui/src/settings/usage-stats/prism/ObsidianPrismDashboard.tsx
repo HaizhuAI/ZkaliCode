@@ -114,7 +114,7 @@ export const ObsidianPrismDashboard = memo(function ObsidianPrismDashboard({
             {loading ? "正在从本地 SQLite 聚合遥测数据..." : "本地遥测数据库尚无对话记录"}
           </div>
           <p className="mx-auto mt-1.5 max-w-lg text-ui-xs text-foreground-subtle">
-            在主工作台通过 Allin Gateway、OpenCodeZen 免费池或任意自定义 API 发起安全分析对话后，
+            在主工作台通过 Allin Gateway 或自定义 API 发起安全分析对话后，
             每轮的 tok/s、TTFT、Prompt 缓存命中率与 MCP 工具遥测将实时沉淀至此大屏。
           </p>
         </section>

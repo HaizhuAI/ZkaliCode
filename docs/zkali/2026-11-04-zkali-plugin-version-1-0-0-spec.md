@@ -173,7 +173,7 @@ Hook 层       SessionStart → session-init.mjs
 - Node 侧新增：手动重定向跟随（≤8 跳，记录 finalUrl/redirected）、
   正文截断读取（heapdump 64B / logfile 8KB / 其余 128KB，
   gzip/deflate 解压）、http(s)://socks5 出口代理隧道（CONNECT +
-  SOCKS5 握手，复用号池同款实现）、`--header` 附加头（可带
+  SOCKS5 握手）、`--header` 附加头（可带
   Cookie 做认证态探测）、`--insecure` 跳过 TLS 校验、
   JSON/Markdown/CSV(BOM) 三格式落盘。
 - `zkali-toolbox.mjs` 新增 `zkali_bootscope` MCP 工具：
@@ -188,8 +188,7 @@ Hook 层       SessionStart → session-init.mjs
 - 打包登记：`sea-official-plugin-assets.mjs` 与
   `official-plugin-definitions.ts` 的 requiredSeedPaths 均补录
   `scripts/zkali-bootscope.mjs`、`skills/zkali-bootscope/SKILL.md`、
-  `commands/bootscope.md`（definitions 同时补录此前漏登的
-  `scripts/zkali-opencodezen-pool.mjs`）。
+  `commands/bootscope.md`。
 - 浏览器专属的 baseURL 推断（DOM/Performance/同源 JS 资源分析）
   未移植——CLI 场景无"当前标签页"概念；target 直给或带
   context-path 即可，推断价值由 agent 前置 recon 承担。

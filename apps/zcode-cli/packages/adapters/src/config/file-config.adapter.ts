@@ -1,5 +1,6 @@
 // File Config Adapter - Load and patch JSON configuration files
 
+import { resolveZCodeDataRoot } from "@zcode/shared/runtime-env";
 import { existsSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -60,7 +61,9 @@ export const VISUALIZE_PLUGIN_ID = "visualize@zcode-plugins-official";
 const VISUALIZE_MIGRATION_KEY = "visualizeDefaultOffMigrated";
 
 const DEFAULT_CONFIG_FILE = "config.json";
-const DEFAULT_BASE_DIR = "~/.zcode/cli";
+function defaultConfigDir(env: NodeJS.ProcessEnv = process.env): string {
+  return join(resolveZCodeDataRoot(env, homedir(), join), "cli");
+}
 
 /**
  * Resolve path with ~ expansion
@@ -79,7 +82,7 @@ export function loadFileConfig(filePath?: string, options: FileConfigOptions = {
   const resolvedPath = filePath
     ? resolvePath(filePath)
     : join(
-        resolvePath(options.baseDir ?? DEFAULT_BASE_DIR),
+        resolvePath(options.baseDir ?? defaultConfigDir()),
         options.configFileName ?? DEFAULT_CONFIG_FILE,
       );
 
@@ -516,8 +519,8 @@ export async function removeSuppressedBuiltinInFileConfig(
 /**
  * Get default config file path
  */
-export function getDefaultConfigPath(): string {
-  return join(resolvePath(DEFAULT_BASE_DIR), DEFAULT_CONFIG_FILE);
+export function getDefaultConfigPath(env: NodeJS.ProcessEnv = process.env): string {
+  return join(resolvePath(defaultConfigDir(env)), DEFAULT_CONFIG_FILE);
 }
 
 /**

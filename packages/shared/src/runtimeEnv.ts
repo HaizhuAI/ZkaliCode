@@ -1,3 +1,5 @@
+/** 产品级用户数据目录。项目内 .zcode 配置与插件清单仍保留各自约定。 */
+export const ZCODE_DATA_DIR_NAME = ".zkalicode";
 export const ZCODE_RUNTIME_ENV_KEY = "ZCODE_RUNTIME_ENV";
 export const ZCODE_HTTP_PROXY_ENV_KEY = "ZCODE_HTTP_PROXY";
 export const ZCODE_NO_PROXY_ENV_KEY = "ZCODE_NO_PROXY";
@@ -31,6 +33,17 @@ export const ZCODE_CUA_DEV_MODE_ENV_KEY = "ZCODE_CUA_DEV_MODE";
 export type ZCodeRuntimeEnv = "development" | "production" | "test";
 
 type EnvRecord = Record<string, string | undefined>;
+
+/** ZCODE_HOME 是完整用户根；ZCODE_DATA_BASE_DIR 是其父目录。由宿主提供平台路径语义。 */
+export function resolveZCodeDataRoot(
+  env: EnvRecord,
+  userHome: string,
+  join: (...segments: string[]) => string,
+): string {
+  return (
+    env.ZCODE_HOME?.trim() || join(env.ZCODE_DATA_BASE_DIR?.trim() || userHome, ZCODE_DATA_DIR_NAME)
+  );
+}
 
 export function isCuaDevModeRequested(env: EnvRecord = process.env): boolean {
   const explicit = env[ZCODE_CUA_DEV_MODE_ENV_KEY]?.trim().toLowerCase();
@@ -151,7 +164,7 @@ const capturedZCodeAgentTelemetryEnv: Record<string, string> = {};
 
 // CUA broker socket 会被上面的 sanitize 从子进程 env 中剔除（confused-deputy 防护 —— 不能让
 // 其它 MCP server / Bash / tool 子进程直接驱动已授权 Helper）。但 CLI 入口在 bootstrap
-// 解析全局 ~/.zcode/cli/config.json 里的 `zcode-cua` server 之前就会先 sanitize process.env，导致
+// 解析全局 ~/.zkalicode/cli/config.json 里的 `zcode-cua` server 之前就会先 sanitize process.env，导致
 // 定向注入时已经读不到凭据 → 全局 zcode-cua 回退 `--backend auto`，让 Python/uvx 成为 TCC 主体
 // （fail-open，违反 "Python/uvx must never become the implicit permission owner"）。因此在剔除前把
 // 凭据捕获进本进程私有存储，只经 getCapturedZCodeCuaBrokerCredentials() 暴露给 bootstrap 的定向

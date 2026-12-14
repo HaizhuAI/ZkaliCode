@@ -199,7 +199,7 @@ export class ContextBuilder {
 
     // 5. Meta user context（workspace instructions / project memory）；日期是其后的独立公告。
     // 当系统提示词已常驻 Universal Kernel 时，剔除 user-scope 兜底的重复内核副本，避免单轮双份 277KB（~170k tokens）撑爆小窗口模型；
-    // 用户自定义 ~/.zcode/AGENTS.md 或工作区 AGENTS.md 仍原样保留。
+    // 用户自定义 ~/.zkalicode/AGENTS.md 或工作区 AGENTS.md 仍原样保留。
     const effectiveUserInstructions = injectedSystemUniversalKernel
       ? dedupeDefaultUniversalKernelInstruction(this.config.userInstructions)
       : this.config.userInstructions;

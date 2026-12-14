@@ -1,3 +1,4 @@
+import { ZCODE_DATA_DIR_NAME } from "@zcode/shared/runtime-env";
 import { randomUUID } from "node:crypto";
 import { OAUTH_SESSION_REVISION_KEY, OAUTH_LINKED_BIGMODEL_KEY } from "@zcode/shared";
 import { readFile } from "node:fs/promises";
@@ -412,9 +413,10 @@ export function resolveSharedZCodeCredentialsPath(
     // 由其拉起的 Agent 必须读写同一文件；显式调用参数仍然优先。
     const assigned = readAssignedCredentialsFile(env);
     if (assigned) return assigned;
+    if (env.ZCODE_HOME?.trim()) return join(env.ZCODE_HOME.trim(), "v2", "credentials.json");
   }
   const baseDir = options.baseDir ?? env[ZCODE_DATA_BASE_DIR_ENV_KEY] ?? homedir();
-  return join(resolveUserPath(baseDir), ".zcode", "v2", "credentials.json");
+  return join(resolveUserPath(baseDir), ZCODE_DATA_DIR_NAME, "v2", "credentials.json");
 }
 
 async function readRawCredentialRecord(

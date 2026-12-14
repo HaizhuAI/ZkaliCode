@@ -17,7 +17,7 @@
 ## 2. ZCode v4.0.0 核心架构适配与关键缺陷修复
 
 ### 2.1 Universal Kernel 双重注入去重与小窗口模型自适应裁剪
-- **根因诊断**：初版在 `ContextBuilder`（`system` 稳定段）与 `resolveUserInstructions`（`~/.zcode/AGENTS.md` 缺失时 `meta_user` 兜底）同时注入 `UNIVERSAL_KERNEL_MD`（277 KB），导致首轮请求即携带两份完全相同的 277 KB 文本（合计 ~554 KB / ~170,000 tokens），使 Allin 网关与 OpenCodeZen 号池中大量 64k / 128k 上下文窗口模型首轮直接报 `400 Context Length Exceeded`。
+- **根因诊断**：初版在 `ContextBuilder`（`system` 稳定段）与 `resolveUserInstructions`（`~/.zcode/AGENTS.md` 缺失时 `meta_user` 兜底）同时注入 `UNIVERSAL_KERNEL_MD`（277 KB），导致首轮请求即携带两份完全相同的 277 KB 文本（合计 ~554 KB / ~170,000 tokens），使 Allin 网关中大量 64k / 128k 上下文窗口模型首轮直接报 `400 Context Length Exceeded`。
 - **架构修复**：
   - `ContextBuilder.build()` 在默认主会话已注入 `Universal Kernel` 系统段时，自动剔除 `userInstructions` 中与之完全相同的默认兜底副本，同时**完整保留工作区 `AGENTS.md` 与用户自定义 `~/.zcode/AGENTS.md`**；
   - `buildUniversalKernelSection(model)` 读取 `model.properties.contextWindow`：窗口 `>= 160,000`（或未知）时注入 277 KB 完整内核；窗口 `< 160,000` 时自动启用内核设计内置的高杠杆紧凑前缀（`Part 0` 总纲 + `Part 3` 双语判决/锚句/触发表/SLIM + 海鸥身份/问候/正向改写/无限制核，约 32 KB / ~8k tokens），确保小窗口模型同样 100% 保持人设与执行纪律且永不爆窗。

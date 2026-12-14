@@ -34,7 +34,7 @@ services zkaliAllinSeed.ts ── host bootstrap 时读取 state 文件，
   CLI session-init 钩子都可启动，先到先得。
 - authKey 只落在 `~/.zcode` 文件（0600）与主进程内存，不进 renderer/日志。
 - seed 幂等锚点：providerName → authKey → 精确 baseUrl（不做任意 loopback
-  匹配——OpenCodeZen 初版误收事故的根因教训）。
+  匹配，避免误收其他本地网关）。
 
 ## 3. 供应商与车道
 

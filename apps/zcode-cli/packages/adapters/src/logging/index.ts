@@ -1,3 +1,4 @@
+import { resolveZCodeDataRoot } from "@zcode/shared/runtime-env";
 // ============================================================
 // Node logging adapter - JSONL file and optional stderr sink
 // ============================================================
@@ -250,7 +251,7 @@ export function createNodeLoggerFactory(options: NodeLoggerFactoryOptions = {}):
 }
 
 export function getDefaultLogDir(): string {
-  return join(homedir(), ".zcode", "cli", "log");
+  return join(resolveZCodeDataRoot(process.env, homedir(), join), "cli", "log");
 }
 
 function getDefaultMinLevel(env: NodeJS.ProcessEnv | undefined): LogLevel {

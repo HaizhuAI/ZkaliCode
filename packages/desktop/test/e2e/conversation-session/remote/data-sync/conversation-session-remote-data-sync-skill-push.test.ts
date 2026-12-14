@@ -53,7 +53,7 @@ function skillMarkdown(name: string, body: string): string {
 }
 
 async function writeLocalSkill(name: string, body: string): Promise<void> {
-  const dir = join(getE2EAppDataPaths().homeDir, ".zcode", "skills", name);
+  const dir = join(getE2EAppDataPaths().homeDir, ".zkalicode", "skills", name);
   await mkdir(join(dir, "references"), { recursive: true });
   await writeFile(join(dir, "SKILL.md"), skillMarkdown(name, body));
   await writeFile(join(dir, "references", "note.md"), `${body} reference\n`);
@@ -61,7 +61,7 @@ async function writeLocalSkill(name: string, body: string): Promise<void> {
 
 /** 在本机技能根下按相对目录写技能（目录名可以与 name 不同，例如嵌套技能）。 */
 async function writeLocalSkillAt(directoryName: string, name: string, body: string) {
-  const dir = join(getE2EAppDataPaths().homeDir, ".zcode", "skills", ...directoryName.split("/"));
+  const dir = join(getE2EAppDataPaths().homeDir, ".zkalicode", "skills", ...directoryName.split("/"));
   await mkdir(dir, { recursive: true });
   await writeFile(join(dir, "SKILL.md"), skillMarkdown(name, body));
 }
@@ -364,7 +364,7 @@ describe(`${CASE_MARKER}: 数据同步页推送技能`, () => {
     // 接续 DSYNC-04-01/02：仍在数据同步页，设备在线。第二个技能含一个不可读文件，导出时本机读取失败。
     await writeLocalSkill(BATCH_OK_SKILL, LOCAL_MARKER);
     await writeLocalSkill(BATCH_FAIL_SKILL, LOCAL_MARKER);
-    const skillsRoot = join(getE2EAppDataPaths().homeDir, ".zcode", "skills");
+    const skillsRoot = join(getE2EAppDataPaths().homeDir, ".zkalicode", "skills");
     await writeFile(join(skillsRoot, BATCH_OK_SKILL, "payload.bin"), randomBytes(4096));
     const unreadable = join(skillsRoot, BATCH_FAIL_SKILL, "payload.bin");
     await writeFile(unreadable, Buffer.alloc(BATCH_FAIL_PAYLOAD_BYTES));

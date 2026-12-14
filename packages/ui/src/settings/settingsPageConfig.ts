@@ -81,13 +81,6 @@ const BASE_SETTINGS_SECTIONS: SettingsSectionDefinition[] = [
     titleId: "settings.modelProviderTitle",
     groupId: "basics",
   },
-  // OpenCodeZen 免费号池：本机回环网关（账号/代理/轮询），紧跟模型供应商之后。
-  {
-    id: "opencodezenPool",
-    icon: Cable,
-    titleId: "settings.opencodezenPool.title",
-    groupId: "basics",
-  },
   // Allin 聚合网关：21+ 供应商账号/登录授权/代理池/分组路由，本机回环网关。
   {
     id: "allinGw",
@@ -288,7 +281,6 @@ export type { SettingsSectionId };
 const DESKTOP_ONLY_SETTINGS_SECTIONS = new Set<SettingsSectionId>([
   "remoteDevices",
   "dataSync",
-  "opencodezenPool",
   "allinGw",
   "shares",
 ]);

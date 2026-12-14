@@ -1,3 +1,4 @@
+import { ZCODE_DATA_DIR_NAME } from "@zcode/shared/runtime-env";
 import { createHash } from "node:crypto";
 import { lstat, mkdir, readFile, readdir, rm } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
@@ -35,7 +36,7 @@ interface ResolvedUserCommand {
 }
 
 function commandsRoot(source: CommandRootSource): string {
-  return join(resolveUserHomeDir(), source === "zcode" ? ".zcode" : ".agents", "commands");
+  return join(resolveUserHomeDir(), source === "zcode" ? ZCODE_DATA_DIR_NAME : ".agents", "commands");
 }
 
 function hashContent(content: Uint8Array): string {
@@ -77,7 +78,7 @@ async function collectCommandFiles(
 }
 
 /**
- * 本端用户命令：`~/.zcode/commands` 与 `~/.agents/commands` 合并，与 CLI 运行时一致，
+ * 本端用户命令：`~/.zkalicode/commands` 与 `~/.agents/commands` 合并，与 CLI 运行时一致，
  * 同 key 时 `.zcode` 优先（先扫描者胜出）。
  */
 async function resolveUserCommands(): Promise<Map<string, ResolvedUserCommand>> {
@@ -229,7 +230,7 @@ export function createCommandDataSyncMethods(): IDataSyncCategoryService<Command
     async checkSyncWriteAccess() {
       return await checkRemoteSyncDirectoriesWriteAccess([
         commandsRoot("zcode"),
-        join(resolveUserHomeDir(), ".zcode", "cli"),
+        join(resolveUserHomeDir(), ZCODE_DATA_DIR_NAME, "cli"),
       ]);
     },
 

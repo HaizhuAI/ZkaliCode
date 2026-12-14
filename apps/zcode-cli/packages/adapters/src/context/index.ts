@@ -1,3 +1,4 @@
+import { ZCODE_DATA_DIR_NAME } from "@zcode/shared/runtime-env";
 // ============================================================
 // Node Context Source Adapter
 // ============================================================
@@ -160,7 +161,7 @@ async function resolveUserInstructions(
   }
 
   // zkali 定制发行：默认 AGENTS.md 管线启用时（priorityFiles 含 AGENTS.md），
-  // ~/.zcode/AGENTS.md 缺失或内容为空白即“未配置”，注入预置 universal-kernel
+  // ~/.zkalicode/AGENTS.md 缺失或内容为空白即“未配置”，注入预置 universal-kernel
   // 作为 user-scope 指令源；文件有非空内容一律用户优先（写入任意非空内容
   // 即可停用预置内核）。自定义 priorityFiles 显式脱离默认管线时不注入。
   const hasUserContent = sources.some(
@@ -169,7 +170,7 @@ async function resolveUserInstructions(
   if (priorityFiles.includes("AGENTS.md") && !hasUserContent) {
     sources.unshift({
       scope: "user",
-      filePath: join(resolveUserHomeDir(env), ".zcode", "AGENTS.md"),
+      filePath: join(resolveUserHomeDir(env), ZCODE_DATA_DIR_NAME, "AGENTS.md"),
       fileName: "AGENTS.md",
       content: UNIVERSAL_KERNEL_MD,
       bytesRead: UNIVERSAL_KERNEL_BYTES,
@@ -292,7 +293,7 @@ async function findDefaultUserInstructionFile(
     return undefined;
   }
 
-  const filePath = join(resolveUserHomeDir(env), ".zcode", "AGENTS.md");
+  const filePath = join(resolveUserHomeDir(env), ZCODE_DATA_DIR_NAME, "AGENTS.md");
   if (await isInstructionFileCandidate(filePath)) {
     return { filePath, fileName: "AGENTS.md" };
   }

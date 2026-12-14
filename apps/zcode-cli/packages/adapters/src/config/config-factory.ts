@@ -1,8 +1,9 @@
 // Config Factory - Load and merge all config sources
 
+import { resolveZCodeDataRoot } from "@zcode/shared/runtime-env";
 import { readFile, realpath, stat } from "node:fs/promises";
 import { homedir } from "node:os";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 import type {
   ConfigPort,
   HookConfigSource,
@@ -51,7 +52,7 @@ import {
 } from "./project-config.adapter.js";
 
 export interface ConfigFactoryOptions {
-  /** Path to user config file (default: ~/.zcode/cli/config.json) */
+  /** Path to user config file (default: ~/.zkalicode/cli/config.json) */
   userConfigPath?: string;
   /** Path to project config file */
   projectConfigPath?: string;
@@ -159,8 +160,8 @@ interface LoadedConfigSources {
 
 function loadConfigSources(options: ConfigFactoryOptions): LoadedConfigSources {
   const userConfigResult: LoadedConfig = options.skipUserConfig
-    ? { config: {}, diagnostics: [], path: getDefaultConfigPath(), loaded: false }
-    : loadFileConfig(options.userConfigPath);
+    ? { config: {}, diagnostics: [], path: getDefaultConfigPath(options.env), loaded: false }
+    : loadFileConfig(options.userConfigPath ?? getDefaultConfigPath(options.env));
   const discoveredProjectConfigs: ProjectConfigDiscovery = options.workingDirectory
     ? loadProjectConfigs(options.workingDirectory, options.projectConfigPath)
     : options.projectConfigPath
@@ -226,7 +227,7 @@ export async function createConfigWithPluginMigrations(
  *
  * Priority (lowest to highest):
  * 1. System defaults
- * 2. User config file (~/.zcode/cli/config.json)
+ * 2. User config file (~/.zkalicode/cli/config.json)
  * 3. Project config files (root to cwd, then explicit projectConfigPath)
  * 4. Environment variables (ZCODE_*)
  * 5. CLI overrides
@@ -242,8 +243,14 @@ function assembleConfig(
 ): ConfigResult {
   const { userConfigResult, discoveredProjectConfigs } = sources;
   // 1. System defaults
+  const env = options.env ?? process.env;
+  // 配置、插件和会话库必须从同一个默认用户根派生。更高优先级的显式路径仍由合并器处理。
+  const root = resolveZCodeDataRoot(env, homedir(), join);
+  const storage = env.ZCODE_HOME?.trim() || env.ZCODE_DATA_BASE_DIR?.trim()
+    ? { dir: root, sessionDbPath: join(root, "cli", "db", "db.sqlite") }
+    : DefaultRuntimeConfig.storage;
   const configs: ReturnType<typeof createPrioritizedConfig>[] = [
-    createPrioritizedConfig(DefaultRuntimeConfig, ConfigScope.System),
+    createPrioritizedConfig({ ...DefaultRuntimeConfig, storage }, ConfigScope.System),
   ];
 
   // 2. User config file

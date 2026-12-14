@@ -295,8 +295,6 @@ export type {
   WSLDistro,
   WindowControlsOverlayReadyPayload,
   ZCodeStdioTapDevState,
-  ZkaliOpencodeZenPoolBridgeRequest,
-  ZkaliOpencodeZenPoolBridgeResponse,
   ZkaliAllinBridgeRequest,
   ZkaliAllinBridgeResponse,
   ZkaliAllinLoginRequest,

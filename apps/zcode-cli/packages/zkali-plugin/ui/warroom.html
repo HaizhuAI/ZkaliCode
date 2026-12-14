@@ -167,7 +167,7 @@
             dirs: { recon: { fileCount: 0 }, findings: { fileCount: 0 }, exploits: { fileCount: 0 }, loot: { fileCount: 0 } },
             journal: { entries: [], counts: { FINDING: 0, IOC: 0, CREDENTIAL: 0, CMD: 0 } },
             arsenal: { availableCount: 10, totalCatalog: 180, builtinMcpTools: 10, categories: {} },
-            gateways: { opencodezenPool: { active: false, port: 17331 }, allinGateway: { active: false, port: 17332 } },
+            gateways: { allinGateway: { active: false, port: 17332 } },
             specialists: [],
           };
           render();
@@ -216,7 +216,6 @@
 
       function renderOverview(d) {
         const jc = (d.journal && d.journal.counts) || {};
-        const gwPool = (d.gateways && d.gateways.opencodezenPool) || {};
         const gwAllin = (d.gateways && d.gateways.allinGateway) || {};
         const cats = (d.arsenal && d.arsenal.categories) || {};
         const catRows = Object.entries(cats).map(([k, v]) => {
@@ -244,13 +243,9 @@
           </div>
 
           <div class="card">
-            <div class="card-hd"><span>本地模型号池与聚合网关</span></div>
+            <div class="card-hd"><span>本地模型网关</span></div>
             <div class="row">
-              <span>OpenCodeZen 号池 (:${gwPool.port || 17331})</span>
-              <span class="badge ${gwPool.active ? "ok" : "warn"}">${gwPool.active ? "ONLINE" : "STANDBY"}</span>
-            </div>
-            <div class="row">
-              <span>Allin 26 供应商网关 (:${gwAllin.port || 17332})</span>
+              <span>Allin 聚合网关 (:${gwAllin.port || 17332})</span>
               <span class="badge ${gwAllin.active ? "ok" : "warn"}">${gwAllin.active ? "ONLINE" : "STANDBY"}</span>
             </div>
           </div>

@@ -73,6 +73,8 @@ export async function handleZkaliAllinLogin(
   deps: { logger: { info: (m: string, meta?: Record<string, unknown>) => void; warn: (m: string, meta?: Record<string, unknown>) => void } },
 ): Promise<ZkaliAllinLoginResponse> {
   const provider = String(payload?.provider || "").trim();
+  // WorkBuddy 的网页登录态不能充当模型 API Key，统一使用官方 SDK 授权。
+  if (provider === "workbuddy-ai" || provider === "workbuddy") return { ok: false, error: "sdk_login_required" };
   const url = String(payload?.url || "").trim();
   const extractHosts = Array.isArray(payload?.extractHosts)
     ? payload.extractHosts.filter((h): h is string => typeof h === "string" && h.length > 0)

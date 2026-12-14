@@ -1,5 +1,7 @@
 # Credential security
 
+ZkaliCode 的系统凭据条目使用独立服务名 `ZkaliCode Credential Encryption`，保留按绝对文件路径分区的规则。没有新凭据时不查询旧 ZCode 的系统库条目。
+
 后端共享的异步加密 adapter；Desktop、Host、CLI 与 Provisioning 使用同一格式。
 公开面为 module.ts，系统库端口不进入前端或通用 RPC。默认随机密钥由系统凭据库保管；
 Linux 必须使用持久 Secret Service。显式环境密钥用于受管无桌面环境。

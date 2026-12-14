@@ -1,3 +1,4 @@
+import { resolveZCodeDataRoot } from "@zcode/shared/runtime-env";
 import { readFile, stat } from "node:fs/promises";
 import type { Stats } from "node:fs";
 import { homedir } from "node:os";
@@ -48,7 +49,7 @@ export interface LoadBrowserStorageStateOptions {
   nowMs?: () => number;
 }
 
-const DEFAULT_BROWSER_STATE_PATH_SEGMENTS = [".zcode", "cli", "browser-state.json"] as const;
+const DEFAULT_BROWSER_STATE_PATH_SEGMENTS = ["cli", "browser-state.json"] as const;
 const UTF8_BOM = "﻿";
 const SESSION_COOKIE_EXPIRES = -1;
 const MAX_COOKIE_EXPIRES_SECONDS = 253402300799;
@@ -146,7 +147,7 @@ export function resolveDefaultBrowserStatePath(
 ): string {
   // 与 os.homedir() 同一规则：Windows 只认 USERPROFILE，Git Bash 等环境设置的 HOME 不能改变默认位置。
   const envHome = platform === WINDOWS_PLATFORM ? env.USERPROFILE : env.HOME;
-  return join(envHome?.trim() || homedir(), ...DEFAULT_BROWSER_STATE_PATH_SEGMENTS);
+  return join(resolveZCodeDataRoot(env, envHome?.trim() || homedir(), join), ...DEFAULT_BROWSER_STATE_PATH_SEGMENTS);
 }
 
 export async function loadBrowserStorageState(

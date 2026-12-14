@@ -1,3 +1,4 @@
+import { ZCODE_DATA_DIR_NAME, resolveZCodeDataRoot } from "@zcode/shared/runtime-env";
 import { stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
@@ -7,7 +8,7 @@ const COMMANDS_DIR = "commands";
 const GIT_MARKER = ".git";
 const HOME_PREFIX = "~/";
 const PRIORITY_STEP = 10;
-const ZCODE_DIR = ".zcode";
+const PROJECT_DIR = ".zcode";
 const AGENTS_DIR = ".agents";
 
 export interface CustomCommandRootResolutionOptions {
@@ -26,6 +27,9 @@ export async function resolveDefaultCustomCommandRoots(
   const roots: CustomCommandRoot[] = [];
   const includeZcode = options.includeZcodeCommands ?? true;
   const home = options.homeDirectory ?? homedir();
+  const userRoot = options.homeDirectory
+    ? join(home, ZCODE_DATA_DIR_NAME)
+    : resolveZCodeDataRoot(process.env, home, join);
   let priority = 0;
   const nextPriority = () => {
     priority += PRIORITY_STEP;
@@ -44,7 +48,7 @@ export async function resolveDefaultCustomCommandRoots(
   }
 
   if (includeZcode) {
-    roots.push(...commandRootsForBase(home, "user", nextPriority));
+    roots.push(...commandRootsForBase(home, "user", nextPriority, userRoot));
   }
 
   const projectDirectories = await resolveProjectDirectories(resolvedWorkingDirectory);
@@ -108,11 +112,12 @@ function commandRootsForBase(
   baseDirectory: string,
   scope: CustomCommandRoot["scope"],
   nextPriority: () => number,
+  nativeRoot = join(baseDirectory, PROJECT_DIR),
 ): CustomCommandRoot[] {
   // 合并而不是 fallback：兼容 `.agents` 命令和原生 `.zcode` 命令需要同时可见。
   // 同一级别 `.zcode` 先扫描，命令同名时仍按“先到先赢”处理。
   return [
-    root(join(baseDirectory, ZCODE_DIR, COMMANDS_DIR), scope, "zcode", nextPriority()),
+    root(join(nativeRoot, COMMANDS_DIR), scope, "zcode", nextPriority()),
     root(join(baseDirectory, AGENTS_DIR, COMMANDS_DIR), scope, "agents", nextPriority()),
   ];
 }

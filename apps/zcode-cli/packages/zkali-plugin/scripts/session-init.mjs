@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * SessionStart hook — 毫秒级无子进程探测安全武器矩阵 + 按需维护作战工作区 + 拉起本地号池/聚合网关。
+ * SessionStart hook — 毫秒级无子进程探测安全武器矩阵 + 按需维护作战工作区 + 拉起本地聚合网关。
  * 清洁仓库纪律：默认不向普通源码仓强插 6 个空目录，仅当工作区已存在 .zkali/（或设置 ZKALI_ENGAGEMENT_AUTO_INIT=1）
  * 时自动补齐目录并写日志；作战中首次调用 zkali_journal / /engagement 时会自动初始化并写入 .zkali/.gitignore。
  */
@@ -45,7 +45,10 @@ const missing = QUICK.filter((t) => !foundMap[t]);
 
 async function ensureDaemon({ cfgFile, scriptName, defaultPort, getPort }) {
   try {
-    const cfgPath = join(homedir(), ".zcode", cfgFile);
+    const cfgPath = join(
+      process.env.ZCODE_HOME?.trim() || join(process.env.ZCODE_DATA_BASE_DIR?.trim() || homedir(), ".zkalicode"),
+      cfgFile,
+    );
     const cfg = existsSync(cfgPath) ? JSON.parse(readFileSync(cfgPath, "utf8")) : null;
     const enabled = cfg ? cfg.enabled !== false : true;
     if (!enabled) return "disabled";
@@ -76,20 +79,12 @@ async function ensureDaemon({ cfgFile, scriptName, defaultPort, getPort }) {
   }
 }
 
-const [poolNote, allinNote] = await Promise.all([
-  ensureDaemon({
-    cfgFile: "zkali-opencodezen-pool.json",
-    scriptName: "zkali-opencodezen-pool.mjs",
-    defaultPort: 17331,
-    getPort: (c) => (Number(c?.port) > 0 ? Number(c.port) : 17331),
-  }),
-  ensureDaemon({
-    cfgFile: "zkali-allin.json",
-    scriptName: "zkali-allin-gw.mjs",
-    defaultPort: 17332,
-    getPort: (c) => (Number(c?.server?.port) > 0 ? Number(c.server.port) : 17332),
-  }),
-]);
+const allinNote = await ensureDaemon({
+  cfgFile: "zkali-allin.json",
+  scriptName: "zkali-allin-gw.mjs",
+  defaultPort: 17332,
+  getPort: (c) => (Number(c?.server?.port) > 0 ? Number(c.server.port) : 17332),
+});
 
 const ORCHESTRATION = [
   "[zkali-team v2 · ZCode v4] 内置 12 人网安战队与 10 项零依赖安全武器已就位。你是总指挥（海鸥），收到安全任务立即按域拆解并行派工。",
@@ -103,7 +98,7 @@ const ORCHESTRATION = [
   `- 宿主外部工具(${avail.length}/${QUICK.length} 快检命中): ${avail.join(", ") || "无"}（缺席: ${missing.slice(0, 12).join(", ")}${missing.length > 12 ? "..." : ""}）`,
   "- 内置零依赖 MCP 武器(10项，全平台免安装可用): zkali_detect | zkali_run | zkali_http(发包/TLS/CORS审计) | zkali_recon_net(端口/Banner/DNS/子域) | zkali_bootscope(Spring未授权) | zkali_binary_inspect(ELF/PE/APK静态分诊与熵值) | zkali_secret_scan(密钥/SAST扫描) | zkali_crypto(密码台/AES/JWT) | zkali_payload(反连/向量/CIDR/CVSS3.1/YARA·Sigma) | zkali_journal(留痕)",
   "- 桌面侧栏 UI 插件: 「网安作战台 (War Room)」支持实时查看态势、战果日志、密码载荷工作台与一键派单",
-  `- 本地网关: OpenCodeZen 号池=${poolNote} | Allin 聚合网关=${allinNote}`,
+  `- 本地网关: Allin 聚合网关=${allinNote}`,
   `- 作战目录: ${workspaceState}`,
 ].join("\n");
 

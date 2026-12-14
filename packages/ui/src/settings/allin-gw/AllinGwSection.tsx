@@ -7,16 +7,7 @@ import { logger } from "@/logger.js";
 import { SettingsGroupCard, SettingsRow } from "@/settings/SettingsPageParts.js";
 
 /** 网关 /admin/state 返回的脱敏状态投影（与 zkali-allin-gw.mjs adminState 对齐）。 */
-interface GwAccount {
-  id: string;
-  label?: string;
-  type?: string;
-  access?: string;
-  proxy?: string | null;
-  enabled: boolean;
-  createdAt?: string;
-  health?: { fail?: number; cooldownUntil?: number; lastError?: string };
-}
+import { AllinAccountRow, type GwAccount } from "./AllinAccountRow.js";
 
 interface GwProvider {
   name: string;
@@ -27,7 +18,9 @@ interface GwProvider {
   loginUrl?: string;
   models?: string[];
   keyProvider?: boolean;
+  sdkInstalled?: boolean;
   placeholder?: boolean;
+  customEndpoint?: boolean;
   extractHosts?: string[];
   authParams?: { site?: string[] } | null;
   accounts?: GwAccount[];
@@ -81,9 +74,11 @@ export function AllinGwSection({ isDesktop }: { isDesktop: boolean }) {
   const [flowCode, setFlowCode] = useState("");
   const [flowPhone, setFlowPhone] = useState("");
   const [zcodeSite, setZcodeSite] = useState<"zai" | "bigmodel">("zai");
+  const [endpoint,setEndpoint]=useState("");
   const [tokenText, setTokenText] = useState("");
   const [keysText, setKeysText] = useState("");
   const [proxyImportText, setProxyImportText] = useState("");
+  const refreshSeq = useRef(0);
   const [testResults, setTestResults] = useState<Record<string, { ok: boolean; text: string }>>({});
   const [actionNotice, setActionNotice] = useState<string | null>(null);
   const flowTimer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -96,7 +91,7 @@ export function AllinGwSection({ isDesktop }: { isDesktop: boolean }) {
 
   const request = useCallback(
     async (method: "GET" | "POST" | "PATCH" | "DELETE", path: string, body?: unknown) => {
-      const res = await platform.zkaliAllinRequest({ method, path, body });
+      const res = await platform.zkaliAllinRequest({ method, path, body }).catch(() => ({status:0,running:false,error:"connection_failed",body:undefined}));
       if (res.running === false) {
         setRunning(false);
         return { ok: false as const, status: res.status, body: undefined };
@@ -104,7 +99,7 @@ export function AllinGwSection({ isDesktop }: { isDesktop: boolean }) {
       setRunning(true);
       const errBody = res.body as { error?: { message?: string } | string } | undefined;
       const errMsg = typeof errBody?.error === "string" ? errBody.error : errBody?.error?.message;
-      if (res.status >= 400) {
+      if (res.status === 0 || res.status >= 400) {
         return { ok: false as const, status: res.status, error: errMsg ?? res.error };
       }
       return { ok: true as const, status: res.status, body: res.body };
@@ -113,8 +108,11 @@ export function AllinGwSection({ isDesktop }: { isDesktop: boolean }) {
   );
 
   const refresh = useCallback(async () => {
-    setLoadError(null);
+    if (!isDesktop) return;
+    const seq=++refreshSeq.current;
     const res = await request("GET", "/admin/state");
+    if (seq!==refreshSeq.current) return;
+    setLoadError(null);
     if (res.ok) {
       setState(res.body as GwState);
     } else if (res.status === 0) {
@@ -123,7 +121,7 @@ export function AllinGwSection({ isDesktop }: { isDesktop: boolean }) {
     } else {
       setLoadError(res.error ?? `HTTP ${res.status}`);
     }
-  }, [request, t]);
+  }, [isDesktop, request, t]);
 
   useEffect(() => {
     void refresh();
@@ -137,24 +135,31 @@ export function AllinGwSection({ isDesktop }: { isDesktop: boolean }) {
     flowTimer.current = null;
     const polls = flow?.kind === "device-poll" || flow?.kind === "loopback" || flow?.kind === "webview";
     if (!flow?.flowId || !polls || flow.status === "done" || flow.status === "failed") return;
+    let stopped=false;
+    let pending=false;
     flowTimer.current = setInterval(async () => {
+      if(pending) return;
+      pending=true;
       const res = await request("POST", "/admin/auth/poll", { flowId: flow.flowId });
+      pending=false;
+      if(stopped)return;
       if (!res.ok) {
         // flow 消失（过期/已被账号注册联动收尾）→ 结束展示并刷新账号列表
         setFlow(null);
         void refresh();
         return;
       }
-      const body = res.body as AuthFlowInfo & { account?: { id?: string } };
+      const body = res.body as AuthFlowInfo & { account?: { id?: string };syncError?:string };
       if (body.status === "done") {
         setFlow(null);
-        setActionNotice(t("settings.allinGw.authDone"));
+        setActionNotice(t(body.syncError ? "settings.allinGw.authNoModels" : "settings.allinGw.authDone"));
         void refresh();
       } else if (["failed", "expired", "closed", "duplicate"].includes(String(body.status))) {
         setFlow((prev) => (prev ? { ...prev, status: "failed", error: body.error ?? String(body.status) } : prev));
       }
     }, 2500);
     return () => {
+      stopped=true;
       if (flowTimer.current) clearInterval(flowTimer.current);
       flowTimer.current = null;
     };
@@ -168,18 +173,18 @@ export function AllinGwSection({ isDesktop }: { isDesktop: boolean }) {
       try {
         await fn();
         await refresh();
-      } catch (error) {
-        logger.warn("allin gw action failed", { key, error: String(error) });
-        setActionNotice(String(error));
+      } catch {
+        logger.warn("allin gw action failed", { key });
+        setActionNotice(t("settings.allinGw.connection_failed"));
       } finally {
         setBusy(null);
       }
     },
-    [busy, refresh],
+    [busy, refresh, t],
   );
 
   const providerEntries = useMemo(
-    () => Object.entries(state?.providers ?? {}),
+    () => Object.entries(state?.providers ?? {}).sort(([,a],[,b])=>Number(!!b.accounts?.length)-Number(!!a.accounts?.length)),
     [state],
   );
 
@@ -199,6 +204,7 @@ export function AllinGwSection({ isDesktop }: { isDesktop: boolean }) {
   const enabled = state?.enabled ?? false;
   const startAuth = (pid: string) =>
     void act(`auth:${pid}`, async () => {
+      if(flow?.flowId)cancelAuth();
       setFlow(null);
       setFlowCode("");
       const prov = state?.providers?.[pid];
@@ -402,7 +408,7 @@ export function AllinGwSection({ isDesktop }: { isDesktop: boolean }) {
             <div key={pid} className="border-t border-border first:border-t-0">
               <div
                 className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3"
-                onClick={() => setExpanded(isOpen ? null : pid)}
+                onClick={() => {setExpanded(isOpen ? null : pid);setTokenText("");setKeysText("");setFlowPhone("");setEndpoint(p.baseUrl??"");}}
               >
                 <div className="min-w-0">
                   <div className="text-ui-base text-foreground">
@@ -414,7 +420,7 @@ export function AllinGwSection({ isDesktop }: { isDesktop: boolean }) {
                       </span>
                     ) : null}
                   </div>
-                  <div className="mt-0.5 text-ui-sm text-foreground-subtle">
+                  <div className="mt-0.5 break-words text-ui-sm text-foreground-subtle">
                     {t("settings.allinGw.providerMeta", {
                       accounts: accts.length + keys.length,
                       models: p.models?.length ?? 0,
@@ -424,6 +430,8 @@ export function AllinGwSection({ isDesktop }: { isDesktop: boolean }) {
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   <Switch
+                    aria-label={p.name}
+                    onClick={event=>event.stopPropagation()}
                     checked={p.enabled}
                     disabled={busy !== null}
                     onCheckedChange={(checked) =>
@@ -437,7 +445,22 @@ export function AllinGwSection({ isDesktop }: { isDesktop: boolean }) {
               </div>
 
               {isOpen ? (
-                <div className="border-t border-border px-4 py-3">
+                <div className="space-y-3 border-t border-border px-4 py-3">
+                  {p.customEndpoint && <div className="space-y-2">
+                    <label className="block text-ui-sm text-foreground-subtle" htmlFor={"allin-"+pid}>{t("settings.allinGw.endpoint")}</label>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input className="h-8 min-w-0 flex-auto rounded-lg border border-border bg-input px-2 text-ui-sm" id={"allin-"+pid} type="url" disabled={!!accts.length} value={endpoint} placeholder="https://api.example.com/v1" onChange={e=>setEndpoint(e.target.value)} />
+                      <Button type="button" variant="outline" disabled={busy!==null||!!accts.length||!endpoint.trim()} onClick={()=>void act("endpoint:"+pid,async()=>{
+                        const res=await request("PATCH","/admin/providers/"+pid,{baseUrl:endpoint.trim()});
+                        if(!res.ok)setActionNotice(t("settings.allinGw.invalidEndpoint"));
+                      })}>{t("settings.allinGw.apply")}</Button>
+                    </div>
+                  </div>}
+                  {p.authFlow==="buddy-sdk" && <div className="space-y-2 text-ui-sm text-foreground-subtle">
+                    <p>{t("settings.allinGw.buddyHint")}</p>
+                    {!p.sdkInstalled && <p role="alert">{t("settings.allinGw.sdk_missing")} <Button size="sm" variant="link" onClick={()=>void platform.openExternal("https://github.com/HaizhuAI/ZkaliCode/blob/main/docs/zkali/workbuddy.md")}>{t("settings.allinGw.guide")}</Button></p>}
+                  </div>}
+                  {accts.map(a=><AllinAccountRow key={a.id} provider={pid} account={a} disabled={!enabled||!p.enabled} busy={busy} act={act} request={request}/>)}
                   {/* 登录/授权入口：只有真实授权流（webview/device-poll/loopback/code-paste）
                       才显示一键按钮；key/manual-token 供应商用下方凭据输入 */}
                   {p.authFlow !== "key" && p.authFlow !== "manual-token" ? (
@@ -477,7 +500,7 @@ export function AllinGwSection({ isDesktop }: { isDesktop: boolean }) {
                         <Button
                           variant="outline"
                           size="sm"
-                          disabled={busy !== null}
+                          disabled={busy !== null || (p.authFlow==="buddy-sdk" && !p.sdkInstalled)}
                           onClick={() => startAuth(pid)}
                         >
                           {busy === `auth:${pid}` ? "…" : t("settings.allinGw.login")}
@@ -491,7 +514,7 @@ export function AllinGwSection({ isDesktop }: { isDesktop: boolean }) {
                   ) : null}
 
                   {/* 手动 token / key 导入（所有供应商都可直接粘凭据；key 供应商走 keys 池） */}
-                  {p.keyProvider ? (
+                  {p.placeholder ? null : p.keyProvider ? (
                     <div className="mb-3">
                       <div className="mb-1 text-ui-sm text-foreground-subtle">
                         {t("settings.allinGw.importKeysDesc")}
@@ -500,14 +523,14 @@ export function AllinGwSection({ isDesktop }: { isDesktop: boolean }) {
                         <textarea
                           className="w-full rounded-md border border-border bg-surface px-3 py-2 font-mono text-ui-sm text-foreground placeholder:text-foreground-faint"
                           rows={2}
-                          placeholder="sk-... (每行一个)"
+                          placeholder={t("settings.allinGw.importKeysDesc")}
                           value={keysText}
                           onChange={(e) => setKeysText(e.target.value)}
                         />
                         <Button
                           variant="outline"
                           size="sm"
-                          disabled={busy !== null || !keysText.trim()}
+                          disabled={busy !== null || p.placeholder || !keysText.trim()}
                           onClick={() =>
                             void act(`keys:${pid}`, async () => {
                               const res = await request("POST", "/admin/keys", {
@@ -531,6 +554,7 @@ export function AllinGwSection({ isDesktop }: { isDesktop: boolean }) {
                       <div className="flex items-start gap-2">
                         <input
                           className="h-8 w-full rounded-md border border-border bg-surface px-2 font-mono text-ui-sm text-foreground placeholder:text-foreground-faint"
+                          type="password" autoComplete="off"
                           placeholder={t("settings.allinGw.tokenPlaceholder")}
                           value={tokenText}
                           onChange={(e) => setTokenText(e.target.value)}
@@ -557,78 +581,7 @@ export function AllinGwSection({ isDesktop }: { isDesktop: boolean }) {
                     </div>
                   )}
 
-                  {/* 账号列表 */}
-                  {accts.map((a) => {
-                    const cooling = (a.health?.cooldownUntil ?? 0) > Date.now();
-                    return (
-                      <div key={a.id} className="flex items-center justify-between gap-3 border-t border-border py-2 first:border-t-0">
-                        <div className="min-w-0">
-                          <div className="truncate font-mono text-ui-sm text-foreground">
-                            {a.label ? `${a.label} · ` : ""}
-                            {a.access ?? a.id}
-                          </div>
-                          <div className="text-ui-sm text-foreground-subtle">
-                            {cooling
-                              ? t("settings.allinGw.accountCooling")
-                              : t("settings.allinGw.accountReady")}
-                            {a.health?.lastError ? ` · ${a.health.lastError}` : ""}
-                            {a.proxy ? ` · ${a.proxy}` : ""}
-                          </div>
-                        </div>
-                        <div className="flex shrink-0 items-center gap-2">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            disabled={busy !== null}
-                            onClick={() =>
-                              void act(`test:${a.id}`, async () => {
-                                const res = await request("POST", `/admin/accounts/${a.id}/test`);
-                                setTestResults((prev) => ({
-                                  ...prev,
-                                  [a.id]: res.ok
-                                    ? (res.body as { ok?: boolean; error?: string; ms?: number })?.ok === true
-                                      ? { ok: true, text: `${(res.body as { ms?: number })?.ms ?? "?"}ms` }
-                                      : { ok: false, text: (res.body as { error?: string })?.error ?? "failed" }
-                                    : { ok: false, text: res.error ?? `HTTP ${res.status}` },
-                                }));
-                              })
-                            }
-                          >
-                            {busy === `test:${a.id}` ? "…" : t("settings.allinGw.test")}
-                          </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            disabled={busy !== null}
-                            onClick={() =>
-                              void act(`a:${a.id}`, () => request("DELETE", `/admin/accounts/${a.id}`))
-                            }
-                          >
-                            {t("settings.allinGw.delete")}
-                          </Button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                  {testResults && accts.some((a) => testResults[a.id]) ? (
-                    <div className="space-y-1 pt-1">
-                      {accts
-                        .filter((a) => testResults[a.id])
-                        .map((a) => (
-                          <div
-                            key={`tr-${a.id}`}
-                            className={
-                              testResults[a.id]?.ok
-                                ? "text-ui-sm text-emerald-500"
-                                : "text-ui-sm text-destructive"
-                            }
-                          >
-                            {a.label ?? a.id}: {testResults[a.id]?.text}
-                          </div>
-                        ))}
-                    </div>
-                  ) : null}
-                  {accts.length === 0 && keys.length === 0 ? (
+                  {!p.placeholder && accts.length === 0 && keys.length === 0 ? (
                     <div className="text-ui-sm text-foreground-subtle">
                       {t("settings.allinGw.noAccounts")}
                     </div>

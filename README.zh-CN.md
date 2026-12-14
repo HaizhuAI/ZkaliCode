@@ -29,13 +29,17 @@
 
 面向高信任度与离线可控部署场景，ZkaliCode 启动即进入自主多智能体作战环境，无需外部云端账号绑定，将克制沉稳的跨平台桌面交互、细粒度权限与沙箱治理、实时对话性能遥测与原生安全工具链融为一体：
 
-- **输入框底部三胶囊交互与渐进式思考动效**：对齐 Codex / Claude Code 的底部控制栏设计，悬浮胶囊输入框底行一站式集成 **5 级权限胶囊**、**内置与自定义模型/供应商胶囊**（支持 Allin 聚合网关、OpenCodeZen、Ollama 及自定义 OpenAI/Anthropic 端点，内置实时搜索与一键管理自定义模型）以及独立 **渐进思考档位胶囊**（`Ctrl+T`），从 `关闭` → `低` → `中` → `高` → `极高 / Max` 逐级递进点亮 4 段能量柱、色谱渐变、流光扫射速度与星尘粒子密度。
+- **输入框底部三胶囊交互与渐进式思考动效**：对齐 Codex / Claude Code 的底部控制栏设计，悬浮胶囊输入框底行一站式集成 **5 级权限胶囊**、**内置与自定义模型/供应商胶囊**（支持 Allin 聚合网关、Ollama 及自定义 OpenAI/Anthropic 端点，内置实时搜索与一键管理自定义模型）以及独立 **渐进思考档位胶囊**（`Ctrl+T`），从 `关闭` → `低` → `中` → `高` → `极高 / Max` 逐级递进点亮 4 段能量柱、色谱渐变、流光扫射速度与星尘粒子密度。
 - **5 级执行权限与沙箱治理体系**：独立正交 `Plan` 只读规划开关搭配 4 级递进权限（`Safe` / `Auto` / `Turbo` / `Full Access`）、3 档工作区沙箱预设、不可绕过的高危命令确认护栏与内置 SSRF 出站拦截。
 - **12 支安全专家代理与 10 件零依赖 MCP 安全工具**：支持多代理协同编排，覆盖资产测绘、Web/API 攻防、二进制利用、逆向工程、移动安全、云原生与 K8s 审计、源码漏洞挖掘、红蓝对抗、流量分析与结构化报告生成。
 - **单轮实时性能遥测与本地分析大屏**：精确展示每轮解码速率（`tok/s`）、首字延迟（`TTFT`）、诚实 Prompt 缓存命中率、四阶段耗时分布条（`TTFT / Decode / Tool / Other`）、流体上下文水位计及纯本地 SQLite 驱动的光学分析大屏。
-- **完整插件与远程扩展生态**：原生支持 MCP 服务器、插件市场、自定义技能（Skills）、子代理编排、斜杠命令、生命周期 Hooks、定时任务、长期记忆、内嵌浏览器与电脑操控、SSH/WSL/Docker 远程工作区、本地→远程配置同步迁移以及多源模型聚合路由（Allin Gateway、OpenCodeZen 号池、Ollama 及任意 OpenAI / Anthropic 协议接口）。
+- **完整插件与远程扩展生态**：原生支持 MCP 服务器、插件市场、自定义技能（Skills）、子代理编排、斜杠命令、生命周期 Hooks、定时任务、长期记忆、内嵌浏览器与电脑操控、SSH/WSL/Docker 远程工作区、本地→远程配置同步迁移以及多源模型聚合路由（Allin Gateway、Ollama 及任意 OpenAI / Anthropic 协议接口）。
 - **沉浸式毛玻璃主题工坊与 60fps 动态壁纸引擎**：支持 **实体画框侧栏** 与 **全窗毛玻璃穿透侧栏** 双形态，内置 6 套精选沉浸式主题预设（`云巅沉浸` / `极光暗夜` / `雨夜霓虹` / `晴空微光` / `星云棱镜` / `经典石墨`）、自定义主强调色 / 表面色调 / 圆角曲率与 JSON 配置导入导出；内置 **6 款 60fps 实时动态壁纸** + **8 款静态艺术画布**，并支持本地图片（`PNG/JPG/WebP/GIF/AVIF`）及循环视频（`MP4/WebM`，最大 50MB）持久化导入，提供玻璃不透明度（`20%–95%`）、毛玻璃模糊半径（`0–32px`）、柔和遮罩、背景虚化与动效速率实时调节。
 - **浅色 / 深色 / 跟随系统自适应桌面体验**：提供 Windows、macOS、Linux 原生安装包，支持操作系统外观实时同步、双主题 WCAG AA/AAA 语义色阶与全尺寸极简几何品牌标识。
+
+### 独立数据目录与 WorkBuddy
+
+从 4.0.5 开始，ZkaliCode 将个人配置、会话和网关数据保存在 `~/.zkalicode`，不自动导入原版 ZCode 的账号或数据。项目内的 `.zcode` 配置继续兼容。WorkBuddy 使用腾讯官方 SDK，根据授权账号同步可用模型，详见[接入说明](./docs/zkali/workbuddy.md)。
 
 ---
 
@@ -81,7 +85,7 @@
 
 ### 3. 底部模型/自定义供应商切换与渐进式思考档位控制
 
-> 点击底部模型胶囊（`Ctrl+M`）可直接切换 Allin 聚合网关、OpenCodeZen、Anthropic、OpenAI/Codex、Ollama 等内置与自定义供应商，支持模型搜索、一键直达自定义模型配置以及拖动 **渐进式光学思考滑杆**；右侧独立思考胶囊（`Ctrl+T`）支持在 `关闭 → 低 → 中 → 高 → 极高 / Max` 间流畅切档，色阶、4 段晶柱能量计、流光扫射与星尘流速随思考强度自然递进。
+> 点击底部模型胶囊（`Ctrl+M`）可直接切换 Allin 聚合网关、Anthropic、OpenAI/Codex、Ollama 等内置与自定义供应商，支持模型搜索、一键直达自定义模型配置以及拖动 **渐进式光学思考滑杆**；右侧独立思考胶囊（`Ctrl+T`）支持在 `关闭 → 低 → 中 → 高 → 极高 / Max` 间流畅切档，色阶、4 段晶柱能量计、流光扫射与星尘流速随思考强度自然递进。
 
 ![ZkaliCode 底部模型选择与渐进思考档位控制](./docs/images/zkalicode-model-effort-menu.png)
 
@@ -142,7 +146,7 @@
 - **12 支安全专家子代理**（`apps/zcode-cli/packages/zkali-plugin/plugin-source/agents/`）：`zkali-recon`、`zkali-web`、`zkali-pwn`、`zkali-reverse`、`zkali-mobile`、`zkali-cloud`、`zkali-ctf`、`zkali-audit`、`zkali-red`、`zkali-blue`、`zkali-proxy`、`zkali-report`。
 - **10 件零依赖 MCP 安全工具（`zkali-toolbox`）**：`zkali_detect`、`zkali_recon_net`、`zkali_http`、`zkali_crypto`、`zkali_payload`、`zkali_binary_inspect`、`zkali_secret_scan`、`zkali_journal`、`zkali_warroom_open`、`zkali_warroom_snapshot`，配套可视化战情室拓扑面板（`ui://zkali/warroom.html`）。
 - **14 项安全专精技能 & 12 条作战斜杠命令** + **Universal Kernel v31** 上下文压缩引擎。
-- **多源自主模型路由**：内置 **Allin 聚合网关**（`:17332`）、**OpenCodeZen 号池**（`:17331`）、Ollama 本地模型及任意 OpenAI / Anthropic 兼容端点。
+- **多源自主模型路由**：内置 **Allin 聚合网关**（`:17332`）、Ollama 本地模型及任意 OpenAI / Anthropic 兼容端点。
 - **设计系统规范**：通过 `@google/design.md` 静态校验的完整设计令牌文档（[docs/zkalicode/DESIGN.md](./docs/zkalicode/DESIGN.md)）。
 
 ---
