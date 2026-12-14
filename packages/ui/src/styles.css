@@ -2933,3 +2933,67 @@ html.zkali-wallpaper:not(.dark) [data-settings-panel-frame="true"] .zk-prism-sur
     order: 1;
   }
 }
+
+/* 数据面板按容器宽度排版，窄设置栏和独立窗口使用同一份布局。 */
+.zk-usage {
+  --u-sea: var(--color-zk-emerald);
+  --u-blue: var(--color-zk-cyan);
+  --u-lilac: var(--color-zk-indigo);
+  --u-gold: var(--color-zk-amber);
+  overflow-wrap: anywhere;
+  color: var(--color-foreground);
+  background: color-mix(in srgb, var(--color-background) 96%, var(--u-blue));
+  border-radius: var(--radius-xl, 14px);
+  padding: clamp(8px, 1.2vw, 16px);
+}
+.dark .zk-usage,
+.theme-zai-dark .zk-usage {
+  --u-sea:#50d9bc;
+  --u-blue:#73b5ff;
+  --u-lilac:#ac9aff;
+  --u-gold:#f1ad73;
+  background: radial-gradient(ellipse at 70% 10%, #193043 0%,transparent 52%), #0d141e;
+  color: #edf5ff;
+  --color-card:#151e2b;
+  --color-surface:#202c3b;
+  --color-border:#2b394b;
+  --color-foreground:#edf5ff;
+  --color-foreground-subtle:#a3b6cc;
+  --color-foreground-subtlest:#90a5bc;
+  --color-zk-emerald:var(--u-sea);
+}
+.zk-usage-card {
+  background: linear-gradient(145deg, color-mix(in srgb, var(--color-card) 97%, var(--u-blue)), var(--color-card) 67%);
+  box-shadow: 0 3px 12px rgb(0 0 0 / 4%);
+}
+.zk-usage-summit {
+  background: radial-gradient(ellipse at 78% 20%, #136565 0%,transparent 48%),
+    linear-gradient(112deg, #0c1c2b 5%, #112b42 57%, #223355 100%);
+  color: white;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 12%);
+}
+.zk-usage-summit::after {
+  content: "";
+  position:absolute;
+  inset:0;
+  background:linear-gradient(90deg,#0a1a2add 0%, #0a1a2aaa 29%,transparent 74%);
+}
+.zk-usage-number {font-size:clamp(calc(var(--ui-font-size) * 2), 5.5cqi,calc(var(--ui-font-size) * 3.85));letter-spacing:-.045em;line-height:1.06}
+.zk-usage-value {font-size:clamp(calc(var(--ui-font-size) * 1.35), 2.6cqi, calc(var(--ui-font-size) * 2));line-height:1.18;letter-spacing:-.025em}
+.zk-usage button:focus-visible, .zk-usage div:has(> input[type=range]:focus-visible) {
+  outline:2px solid var(--u-blue) !important;
+  outline-offset:-2px;
+}
+@container (width < 35rem) {
+  .zk-usage-summit::after {background:linear-gradient(90deg,#0a1a2ae6,#0a1a2a60)}
+}
+
+@container (width < 34rem) {
+  .zk-usage [data-usage-heatmap-month-label] {
+    overflow: visible;
+    white-space: nowrap;
+  }
+  .zk-usage [data-usage-heatmap-month-label]:not(:nth-child(3n + 1)) {
+    visibility: hidden;
+  }
+}

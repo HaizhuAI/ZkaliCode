@@ -1,5 +1,6 @@
 import type { AppUsageRange, AppUsageSnapshot } from "@zcode/shared";
 import { memo, useCallback } from "react";
+import { ChartNoAxesCombined } from "lucide-react";
 import { TooltipProvider } from "@/components/ui/tooltip.js";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
 import { UsageHeatmap } from "@/settings/usage-stats/UsageHeatmap.js";
@@ -9,14 +10,8 @@ import { HourlyPulseCard } from "./HourlyPulseCard.js";
 import { ModelThroughputMatrix } from "./ModelThroughputMatrix.js";
 import { ObsidianPrismHero } from "./ObsidianPrismHero.js";
 import { SecurityToolArsenalCard } from "./SecurityToolArsenalCard.js";
+import { card, useUsageLabels } from "./presentation.js";
 
-/**
- * ZkaliCode Obsidian-Prism Token 与网安作战数据大屏（纯展示组件，支持真实数据与离线快照渲染）：
- * - Hero：NanoBanana 3 棱镜大气画布 + 动态浅水缓存玻璃瓶 + 2×2 核心遥测 KPI
- * - 趋势：每日双轴 Token 吞吐堆叠柱 + 缓存命中率曲线
- * - 节律：52 周活跃热力图 + 24 小时作战脉冲
- * - 矩阵：模型与网关 tok/s / TTFT / 缓存命中对比 + 网安 MCP 工具遥测
- */
 export const ObsidianPrismDashboard = memo(function ObsidianPrismDashboard({
   snapshot,
   lifetimeSnapshot,
@@ -31,94 +26,91 @@ export const ObsidianPrismDashboard = memo(function ObsidianPrismDashboard({
   range: AppUsageRange;
   loading: boolean;
   error: string | null;
-  onRangeChange: (next: AppUsageRange) => void;
+  onRangeChange: (value: AppUsageRange) => void;
   onRefresh: () => void;
 }) {
   const { intl, locale } = useZCodeIntl();
-  const active = snapshot ?? lifetimeSnapshot;
-  // 首次启动且尚未打开工作区会话时，后端尚未建立活跃 Agent 客户端会返回 `no_active_workspace`；
-  // 此时属于正常的空态未初始化，不应向用户展示红色错误告警条。
-  const visibleError =
-    error && !error.toLowerCase().includes("no_active_workspace") ? error : null;
-
+  const { label } = useUsageLabels();
+  // 切换时间范围时旧快照仍在 hook 中，不能显示、导出为新周期或用全量数据补齐。
+  const active = snapshot?.range === range ? snapshot : null;
+  const visibleError = error && !error.toLowerCase().includes("no_active_workspace") ? error : null;
   const handleExportJson = useCallback(() => {
-    if (!active) return;
+    if (!active || loading) return;
     const payload = JSON.stringify(
       {
-        exportedAt: new Date().toISOString(),
         product: "ZkaliCode",
-        range,
+        exportedAt: new Date().toISOString(),
+        range: active.range,
         snapshot: active,
       },
       null,
       2,
     );
-    const blob = new Blob([payload], { type: "application/json;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
+    const url = URL.createObjectURL(
+      new Blob([payload], { type: "application/json;charset=utf-8" }),
+    );
     const link = document.createElement("a");
     link.href = url;
-    link.download = `zkalicode-telemetry-${range}-${new Date().toISOString().slice(0, 10)}.json`;
+    link.download =
+      "zkalicode-telemetry-" + active.range + "-" + new Date().toISOString().slice(0, 10) + ".json";
     document.body.appendChild(link);
     link.click();
     link.remove();
     URL.revokeObjectURL(url);
-  }, [active, range]);
-
+  }, [active, loading]);
+  const hasActivity =
+    active &&
+    (active.summary.totalTokens > 0 ||
+      active.summary.totalTurns > 0 ||
+      active.summary.toolCallCount > 0);
   return (
-    <TooltipProvider delayDuration={120}>
-      <div data-testid="zkalicode-token-dashboard" className="space-y-5">
-      <ObsidianPrismHero
-        snapshot={snapshot}
-        lifetimeSnapshot={lifetimeSnapshot}
-        range={range}
-        loading={loading}
-        onRangeChange={onRangeChange}
-        onRefresh={onRefresh}
-        onExportJson={handleExportJson}
-      />
-
-      {visibleError ? <UsageStatsErrorNotice error={visibleError} /> : null}
-
-      {active ? (
-        <>
-          <DailyVelocityCacheChart snapshot={active} />
-
-          <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
-            <div className="zk-prism-surface rounded-2xl p-5">
-              {lifetimeSnapshot?.heatmap.weeks.length ? (
-                <UsageHeatmap
-                  locale={locale}
-                  intl={intl}
-                  weeks={lifetimeSnapshot.heatmap.weeks}
-                />
-              ) : active.heatmap.weeks.length ? (
-                <UsageHeatmap locale={locale} intl={intl} weeks={active.heatmap.weeks} />
-              ) : (
-                <div className="flex h-[180px] items-center justify-center text-ui-xs text-foreground-subtlest">
-                  暂无年度活跃热力图记录
-                </div>
-              )}
+    <TooltipProvider delayDuration={100}>
+      <div
+        data-testid="zkalicode-token-dashboard"
+        className="zk-usage @container grid min-w-0 grid-cols-1 gap-3"
+        aria-busy={loading}
+      >
+        <ObsidianPrismHero
+          snapshot={active}
+          range={range}
+          loading={loading}
+          onRangeChange={onRangeChange}
+          onRefresh={onRefresh}
+          onExportJson={handleExportJson}
+        />
+        {visibleError && <UsageStatsErrorNotice error={visibleError} />}
+        {hasActivity ? (
+          <>
+            <div className="grid min-w-0 grid-cols-1 gap-3 @2xl:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)]">
+              <DailyVelocityCacheChart key={range} snapshot={active} />
+              <HourlyPulseCard hourlyActivity={active.hourlyActivity} />
             </div>
-
-            <HourlyPulseCard hourlyActivity={active.hourlyActivity} />
-          </div>
-
-          <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
-            <ModelThroughputMatrix models={active.models} />
-            <SecurityToolArsenalCard tools={active.tools} />
-          </div>
-        </>
-      ) : (
-        <section className="zk-prism-surface rounded-2xl p-8 text-center">
-          <div className="text-ui-base font-medium text-foreground">
-            {loading ? "正在从本地 SQLite 聚合遥测数据..." : "本地遥测数据库尚无对话记录"}
-          </div>
-          <p className="mx-auto mt-1.5 max-w-lg text-ui-xs text-foreground-subtle">
-            在主工作台通过 Allin Gateway 或自定义 API 发起安全分析对话后，
-            每轮的 tok/s、TTFT、Prompt 缓存命中率与 MCP 工具遥测将实时沉淀至此大屏。
-          </p>
-        </section>
-      )}
+            <div className="grid min-w-0 grid-cols-1 gap-3 @2xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+              <ModelThroughputMatrix models={active.models} />
+              <SecurityToolArsenalCard tools={active.tools} />
+            </div>
+          </>
+        ) : (
+          <section
+            data-testid="usage-empty"
+            className={
+              card +
+              " grid min-h-36 place-content-center justify-items-center gap-2 text-center text-ui-base text-foreground-subtle"
+            }
+          >
+            <ChartNoAxesCombined className="size-6" aria-hidden />
+            {label(loading ? "loading" : "empty")}
+          </section>
+        )}
+        {!!lifetimeSnapshot?.heatmap.weeks.length && (
+          <section className={card}>
+            <div className="mb-3 text-ui-sm font-medium text-foreground-subtle">
+              {label("year")}
+            </div>
+            <UsageHeatmap locale={locale} intl={intl} weeks={lifetimeSnapshot.heatmap.weeks} />
+          </section>
+        )}
+        <p className="px-1 text-ui-sm leading-relaxed text-foreground-subtle">{label("note")}</p>
       </div>
     </TooltipProvider>
   );

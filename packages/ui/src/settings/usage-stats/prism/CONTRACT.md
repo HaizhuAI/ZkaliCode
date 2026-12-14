@@ -1,9 +1,7 @@
-# obsidian-prism-dashboard
+# 本地 Token 数据大屏
 
-ZkaliCode 专属 Obsidian-Prism 风格 Token 与网安作战数据大屏模块，以零第三方图表依赖的内联 SVG 与动态浅水玻璃瓶呈现本地 SQLite 遥测数据。
+保留 obsidian-prism-dashboard 模块公开入口。大屏仅消费本地 AppUsageSnapshot，不请求外部资产、不复制或保存业务数据。应用内容区以卡片布局呈现所选周期、输入输出、已记录缓存读取、速度与首字延迟，提供每日趋势、每小时分布、模型比较、工具健康度和年度活动记录。年度热力图明确使用全量数据。
 
-不变量：
+周期筛选、刷新、JSON 导出和趋势指标切换均可用键盘操作。大盘不得以全量快照冒充未完成的当前周期，不导出错误周期。缺失时展示占位和说明。历史库无法区分零命中与未报告时，显示已记录数量和说明。不得对百分比取不加权平均，也不得把推理和缓存计入总量两次。
 
-- 本地优先与零云端依赖：大屏仅消费本地 `AppUsageSnapshot`，不依赖 ZCode 商业化套餐或远端监控接口。
-- 双主题光学可读性：在 Obsidian Graphite 暗色与 Daylight Crystal 亮色主题下均维持高对比度文字与无 NaN 零值安全渲染。
-- Hook 接点：由 `packages/ui/src/settings/usage-stats/AppUsagePanel.tsx` 通过公开入口 `index.ts` 接入。
+验收使用真实组件、编译样式与合成快照在 360、820、1280 像素视口下查看深浅主题，覆盖长名称、键盘、空态、周期数据过渡、切换趋势及导出。详见 specs/agent-acceptance.md。
