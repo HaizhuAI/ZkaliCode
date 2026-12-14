@@ -378,6 +378,11 @@ describe("plugins protocol contracts", () => {
     const pluginRoot = join(root, "plugins", "workspace-demo");
     const pluginId = "workspace-demo@inline";
     const context = {} as ZCodeProtocolAgentServerContext;
+    // 已安装的内置插件也有启动钩子；这里验证的是工作区插件在授权前后自己的钩子。
+    const hasWorkspaceHook = (result: Awaited<ReturnType<typeof resolveZCodePlugins>>) =>
+      (result.hooks.SessionStart ?? []).some((group) =>
+        group.hooks.some((hook) => "plugin" in hook && hook.plugin?.id === pluginId),
+      );
     const workspace = { workspacePath: root, workspaceKey: root };
     const list = async (target = workspace) =>
       (await listPlugins(context, { workspace: target })).plugins.find(
@@ -417,7 +422,7 @@ describe("plugins protocol contracts", () => {
       expect(() => zcodePluginsListResultSchema.parse({ plugins: [pending], diagnostics: [] })).not.toThrow();
       const blocked = await discover();
       expect(blocked.plugins.find((plugin) => plugin.id === pluginId)?.enabled).toBe(false);
-      expect(blocked.hooks.SessionStart ?? []).toEqual([]);
+      expect(hasWorkspaceHook(blocked)).toBe(false);
       expect(Object.keys(blocked.mcpServers)).not.toContain("plugin:workspace-demo:panel");
       expect(blocked.skillRoots.some((skillRoot) => skillRoot.path.startsWith(pluginRoot))).toBe(false);
 
@@ -446,7 +451,7 @@ describe("plugins protocol contracts", () => {
         workspaceTrust: { state: "trusted", declarationDigest: digest },
       });
       const admitted = await discover();
-      expect(admitted.hooks.SessionStart?.length).toBeGreaterThan(0);
+      expect(hasWorkspaceHook(admitted)).toBe(true);
       expect(Object.keys(admitted.mcpServers)).toContain("plugin:workspace-demo:panel");
 
       // 技能正文不在声明摘要里，改动后仍保持信任。
@@ -461,7 +466,7 @@ describe("plugins protocol contracts", () => {
       const changed = await list();
       expect(changed).toMatchObject({ enabled: false, workspaceTrust: { state: "pending" } });
       expect(changed?.workspaceTrust?.declarationDigest).not.toBe(digest);
-      expect((await discover()).hooks.SessionStart ?? []).toEqual([]);
+      expect(hasWorkspaceHook(await discover())).toBe(false);
       await expect(
         setPluginWorkspaceTrust(context, {
           workspace,

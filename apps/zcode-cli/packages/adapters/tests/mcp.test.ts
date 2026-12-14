@@ -2015,7 +2015,18 @@ describe("createMcpAdapter", () => {
     });
 
     const options = capturedStdioOptions[0] as { env?: Record<string, string> };
-    expect(options.env).toMatchObject({
+    // Windows 环境键大小写不敏感，跨平台只比较实际生效的环境变量。
+    const effective =
+      process.platform === "win32"
+        ? Object.fromEntries(
+            Object.entries(options.env ?? {}).flatMap(([k, v]) => [
+              [k, v],
+              [k.toUpperCase(), v],
+              [k.toLowerCase(), v],
+            ]),
+          )
+        : options.env;
+    expect(effective).toMatchObject({
       ALL_PROXY: "http://127.0.0.1:8888",
       CURL_CA_BUNDLE: "/tmp/root-ca.pem",
       GIT_SSL_CAINFO: "/tmp/root-ca.pem",
