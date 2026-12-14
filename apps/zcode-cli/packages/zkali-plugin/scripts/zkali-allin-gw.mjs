@@ -26,7 +26,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import zlib from "node:zlib";
 
-const VERSION = "1.3.1";
+const VERSION = "1.4.0";
 const DEFAULT_PORT = 17332;
 const HOST = "127.0.0.1";
 const CONFIG_DIR = process.env.ZCODE_HOME?.trim() || join(process.env.ZCODE_DATA_BASE_DIR?.trim() || homedir(), ".zkalicode");
@@ -476,6 +476,57 @@ function flattenPrompt(messages) {
   return parts.join("\n\n");
 }
 
+// Prompt 总量包括缓存读取与写入。未提供的字段保持缺失，不能把未知值当成真实的零。
+function tokenNumber(n) {
+  return Number.isSafeInteger(n) && n >= 0 ? n : undefined;
+}
+function normalizedUsage(input,output,read,write,reasoning) {
+  const prompt = tokenNumber(input);
+  const completion = tokenNumber(output);
+  if (prompt === undefined && completion === undefined) return undefined;
+  const usage = {};
+  if (prompt !== undefined) {
+    usage.prompt_tokens = prompt;
+    const hit = tokenNumber(read);
+    const created = tokenNumber(write);
+    if (hit !== undefined || created !== undefined) {
+      const details = {};
+      if (hit !== undefined && hit <= prompt) details.cached_tokens = hit;
+      if (created !== undefined && created <= prompt - (details.cached_tokens ?? 0)) details.cache_write_tokens = created;
+      if (Object.keys(details).length) usage.prompt_tokens_details = details;
+    }
+  }
+  if (completion !== undefined) {
+    usage.completion_tokens = completion;
+    if (tokenNumber(reasoning) !== undefined && reasoning<=completion) usage.completion_tokens_details = {reasoning_tokens:reasoning};
+  }
+  if (prompt !== undefined && completion !== undefined) usage.total_tokens = prompt + completion;
+  return usage;
+}
+function anthropicUsage(usage={}) {
+  const hit=usage.prompt_tokens_details?.cached_tokens;
+  const created=usage.prompt_tokens_details?.cache_write_tokens;
+  return {
+    input_tokens:Math.max(0,(usage.prompt_tokens??0)-(hit??0)-(created??0)),
+    output_tokens:usage.completion_tokens??0,
+    ...(hit!==undefined?{cache_read_input_tokens:hit}:{}),
+    ...(created!==undefined?{cache_creation_input_tokens:created}:{}),
+  };
+}
+function buddyUsage(current, previous, assistant) {
+  // SDK result.usage 按会话累计。assistant.usage 是单轮值，工具提前交接时可能只有它。
+  const delta = key => {
+    const value = tokenNumber(current?.[key]);
+    const last = tokenNumber(previous?.[key]);
+    if (value === undefined || (last !== undefined && value < last)) return tokenNumber(assistant?.[key]);
+    if (previous && last===undefined) return tokenNumber(assistant?.[key]);
+    return value - (last??0);
+  };
+  return normalizedUsage(delta("input_tokens"),delta("output_tokens"),
+    delta("cache_read_input_tokens"),delta("cache_creation_input_tokens"),delta("reasoning_tokens"));
+}
+
+
 // OpenAI chat.completion 构造器（保留 tool_calls 与 reasoning_content）
 function openaiCompletion({ id, model, text, reasoning, toolCalls, finish = "stop", usage }) {
   const hasTools = Array.isArray(toolCalls) && toolCalls.length > 0;
@@ -485,23 +536,29 @@ function openaiCompletion({ id, model, text, reasoning, toolCalls, finish = "sto
   return { id: id || `chatcmpl-${crypto.randomBytes(8).toString("hex")}`, object: "chat.completion",
            created: Math.floor(now() / 1000), model,
            choices: [{ index: 0, message: msg, finish_reason: hasTools && finish === "stop" ? "tool_calls" : finish }],
-           usage: usage || { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 } };
+           ...(usage && Object.keys(usage).length ? {usage} : {}) };
 }
 
 // 把统一 {text, reasoning, toolCalls, usage, finish} 转成 OpenAI SSE 序列
-function sseEventsFromResult(result, model) {
-  const id = `chatcmpl-${crypto.randomBytes(8).toString("hex")}`;
+function sseEventsFromResult(result, model, started) {
+  const id = started?.id ?? `chatcmpl-${crypto.randomBytes(8).toString("hex")}`;
   const mk = (delta, finish = null) => `data: ${JSON.stringify({ id, object: "chat.completion.chunk",
     created: Math.floor(now() / 1000), model, choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`;
-  const events = [mk({ role: "assistant" })];
+  const events = started ? [] : [mk({ role: "assistant" })];
   if (result.reasoning) {
     for (const slice of chunkString(result.reasoning, 400)) events.push(mk({ reasoning_content: slice }));
   }
   if (result.toolCalls?.length) {
     events.push(mk({ tool_calls: result.toolCalls.map((t, i) => ({ index: i, ...t })) }));
   }
-  if (result.text) for (const slice of chunkString(result.text, 400)) events.push(mk({ content: slice }));
+  if (result.text) {
+    const remaining=started && result.text.startsWith(started.text) ? result.text.slice(started.text.length) : result.text;
+    for (const slice of chunkString(remaining, 400)) events.push(mk({ content: slice }));
+  }
   events.push(mk({}, result.toolCalls?.length ? "tool_calls" : (result.finish || "stop")));
+  if (result.usage && Object.keys(result.usage).length) {
+    events.push("data: "+JSON.stringify({id,object:"chat.completion.chunk",created:Math.floor(now()/1000),model,choices:[],usage:result.usage})+"\n\n");
+  }
   events.push("data: [DONE]\n\n");
   return events;
 }
@@ -553,7 +610,7 @@ function openaiToAnthropic(result, model) {
   return { id: `msg_${crypto.randomBytes(12).toString("hex")}`, type: "message", role: "assistant", model,
            content: content.length ? content : [{ type: "text", text: "" }],
            stop_reason: result.finish === "tool_calls" ? "tool_use" : "end_turn",
-           usage: { input_tokens: result.usage?.prompt_tokens || 0, output_tokens: result.usage?.completion_tokens || 0 } };
+           usage: anthropicUsage(result.usage) };
 }
 
 // ---------------------------------------------------------------------------
@@ -677,7 +734,9 @@ async function laneAnthropic(pid, account, model, body, wantStream, proxy, signa
     const payload = safeJson(line.slice(5).trim());
     if (!payload) continue;
     if (payload.type === "message_start" && payload.message?.usage) {
-      result.usage.prompt_tokens = payload.message.usage.input_tokens;
+      const u=payload.message.usage;
+      const hit=tokenNumber(u.cache_read_input_tokens), write=tokenNumber(u.cache_creation_input_tokens);
+      result.usage=normalizedUsage((tokenNumber(u.input_tokens)??0)+(hit??0)+(write??0),u.output_tokens,hit,write)??{};
     } else if (payload.type === "content_block_start" && payload.content_block?.type === "tool_use") {
       const tc = {
         id: payload.content_block.id,
@@ -702,7 +761,10 @@ async function laneAnthropic(pid, account, model, body, wantStream, proxy, signa
       }
     } else if (payload.type === "message_delta") {
       if (payload.delta?.stop_reason === "tool_use") result.finish = "tool_calls";
-      if (payload.usage) result.usage.completion_tokens = payload.usage.output_tokens;
+      if (payload.usage?.output_tokens!==undefined) {
+        result.usage.completion_tokens=payload.usage.output_tokens;
+        result.usage.total_tokens=(result.usage.prompt_tokens??0)+payload.usage.output_tokens;
+      }
     }
   }
   for (const tc of result.toolCalls) {
@@ -803,8 +865,8 @@ async function laneCodex(pid, account, model, body, wantStream, proxy, signal) {
       }
       result.finish = "tool_calls";
     } else if (ev.type === "response.completed" && ev.response?.usage) {
-      result.usage.prompt_tokens = ev.response.usage.input_tokens;
-      result.usage.completion_tokens = ev.response.usage.output_tokens;
+      const u=ev.response.usage;
+      result.usage=normalizedUsage(u.input_tokens,u.output_tokens,u.input_tokens_details?.cached_tokens,undefined,u.output_tokens_details?.reasoning_tokens)??{};
     }
   }
   for (const tc of result.toolCalls) {
@@ -1319,8 +1381,8 @@ async function laneAntigravity(pid, account, model, body, wantStream, proxy, sig
       }
     }
     if (resp.usageMetadata) {
-      result.usage.prompt_tokens = resp.usageMetadata.promptTokenCount;
-      result.usage.completion_tokens = resp.usageMetadata.candidatesTokenCount;
+      const u=resp.usageMetadata;
+      result.usage=normalizedUsage(u.promptTokenCount,u.candidatesTokenCount,u.cachedContentTokenCount)??{};
     }
   }
   return { kind: "result", status: 200, result };
@@ -2015,9 +2077,11 @@ function allAccounts(pid) {
   return (p.accounts || []).filter(a=>a.enabled !== false && (a.access || (isBuddy(pid) && a.type==="buddy-session")));
 }
 
-function pickAccount(pid,model) {
+function pickAccount(pid,model,scope) {
   const accs = allAccounts(pid).filter(a=>accountModels(pid,a).includes(model) && healthOf(a.id).cooldownUntil<=now());
   if (!accs.length) return null;
+  const pinned = scope && buddyIdle.get(scope);
+  if (pinned && pinned.pid===pid && pinned.model===model && accs.includes(pinned.account)) return pinned.account;
   const cur = (cursors.get(pid) || 0) % accs.length;
   cursors.set(pid, cur + 1);
   return accs[cur];
@@ -2079,10 +2143,26 @@ function availableModels() {
 }
 
 // 统一结果 → 响应写出
+const openResponses=new WeakMap();
+function buddyDelta(res,model,text){
+  if(!text || res.destroyed || res.writableEnded) return;
+  let state=openResponses.get(res);
+  const send=delta=>res.write("data: "+JSON.stringify({id:state.id,object:"chat.completion.chunk",
+    created:Math.floor(now()/1000),model,choices:[{index:0,delta,finish_reason:null}]})+"\n\n");
+  if(!state){
+    state={id:uid("chatcmpl"),text:""};
+    openResponses.set(res,state);
+    res.writeHead(200,{"content-type":"text/event-stream","cache-control":"no-store"});
+    send({role:"assistant"});
+  }
+  state.text+=text;
+  return send({content:text});
+}
 function writeResult(res, result, model, wantStream) {
   if (wantStream) {
-    res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
-    for (const ev of sseEventsFromResult(result, model)) res.write(ev);
+    const started=openResponses.get(res);
+    if(!started) res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
+    for (const ev of sseEventsFromResult(result, model, started)) res.write(ev);
     res.end();
     return;
   }
@@ -2103,13 +2183,16 @@ function writeError(res, status, message, type = "upstream_error") {
 // 单次尝试：返回 "done" | {retry:true}
 async function attemptOnce(req, res, target, body, wantStream, signal) {
   const lane = LANES[providerDef(target.pid)?.lane || "openai"] || laneOpenai;
-  const account = pickAccount(target.pid,target.model);
+  const account = pickAccount(target.pid,target.model,requestScope(req));
   if (!account) return { status: 503, errorText: `${target.pid}: 无可用账号（全部冷却或未添加）` };
   const proxy = parseProxyUrl(account.proxy || account.fields?.proxy || null);
   let out;
   try {
-    out = await lane(target.pid, account, target.model, body, wantStream, proxy, signal);
+    out = await lane(target.pid, account, target.model, body, wantStream, proxy, signal, requestScope(req), res);
+    if (out.busy) return {status:503,busy:true,errorText:"gateway_busy"};
   } catch (e) {
+    if (signal?.aborted) return {status:499,errorText:"cancelled"};
+    if (res.headersSent) {res.destroy(); return {done:true};}
     markFailure(account.id, 30_000, diagnostic(0,e));
     return { status: 502, errorText: diagnostic(0,e), retryable: true };
   }
@@ -2144,6 +2227,7 @@ async function attemptOnce(req, res, target, body, wantStream, signal) {
     if (out.kind === "result" && out.result) { writeResult(res, out.result, target.model, wantStream); return { done: true }; }
     return { done: true };
   }
+  if (res.headersSent) {res.destroy(); return {done:true};}
   // 失败路径
   // 上游错误可能回显请求或密钥，管理页和调用方只接收状态分类。
   if (r.stream) r.stream.destroy();
@@ -2159,6 +2243,7 @@ async function dispatchChat(req, res, body, wantStream, signal) {
   const candidates = routeModel(body.model);
   if (!candidates.length) return writeError(res, 400, `无法路由模型 "${body.model}"。用 <provider>/<model>（见 /v1/models）或分组名 ${Object.keys(cfg.groups).join("/")}`);
   const errors = [];
+  let lastStatus=503;
   const maxAttempts = Math.min(candidates.length * 2 + 1, 5);
   let attempts = 0;
   for (const target of candidates) {
@@ -2166,14 +2251,16 @@ async function dispatchChat(req, res, body, wantStream, signal) {
       attempts++;
       const out = await attemptOnce(req, res, target, body, wantStream, signal);
       if (out.done) return;
+      if (out.busy) return writeError(res,503,"gateway_busy");
       if (signal?.aborted) return;
       errors.push(out.errorText);
+      if(out.status!==503 || lastStatus===503)lastStatus=out.status;
       if (!out.retryable && out.status < 500 && out.status !== 429) break;
       if (out.status === 503) break;
     }
     if (attempts >= maxAttempts) break;
   }
-  writeError(res, 502, `全部候选失败：\n${errors.slice(-4).join("\n")}`);
+  writeError(res, lastStatus, `全部候选失败：\n${errors.slice(-4).join("\n")}`);
 }
 
 // ---------------------------------------------------------------------------
@@ -2201,7 +2288,7 @@ function adminState() {
       healthAccounts: undefined,
     };
   }
-  return { version: VERSION, port: cfg.server.port, running: true, enabled: cfg.enabled !== false,
+  return { sessions:{...buddyStats,active:buddyActive.size,idle:buddyIdle.size},version: VERSION, port: cfg.server.port, running: true, enabled: cfg.enabled !== false,
     providers, groups: cfg.groups, guard: cfg.guard, privacy: cfg.privacy,
     proxies: (cfg.proxies || []).map((p) => ({ id: p.id, url: redactProxyUrl(p.url) })),
     models: availableModels().length };
@@ -2307,6 +2394,7 @@ function buddyToolOptions(sdk, body, canCall) {
   const names=new Set();
   const tools=[];
   let captured;
+  let handoff;
   const selection=body.tool_choice;
   const named=selection?.function?.name;
   const required=selection==="required" || !!named;
@@ -2322,7 +2410,12 @@ function buddyToolOptions(sdk, body, canCall) {
     if (names.has(id)) return;
     names.add(id);
     tools.push(sdk.tool(name,description,shape,async args=>{
-      if (!captured) captured=callback(args);
+      if (captured) return {isError:true,content:[{type:"text",text:"Only one call can be pending"}]};
+      captured=callback(args);
+      if (captured && !captured.local && handoff) {
+        handoff.ready.resolve();
+        return handoff.answer.promise;
+      }
       return {content:[{type:"text",text:"Request received. The host will display the result."}]};
     }));
   };
@@ -2360,36 +2453,205 @@ function buddyToolOptions(sdk, body, canCall) {
     canUseTool:async(name,input)=>names.has(name)
       ? {behavior:"allow",updatedInput:input} : {behavior:"deny",message:"Native tool execution disabled"},
   };
-  return {options,local,required,available:tools.length>0,captured:()=>captured};
+  return {
+    options,local,required,available:tools.length>0,captured:()=>captured,
+    prepare() {
+      captured=undefined;
+      handoff={ready:Promise.withResolvers(),answer:Promise.withResolvers()};
+      return handoff.ready.promise;
+    },
+    reply(text) {
+      handoff?.answer.resolve({isError:text===undefined,content:[{type:"text",text:text??"Request cancelled"}]});
+      captured=undefined;
+      handoff=undefined;
+    },
+  };
 }
 
-async function laneBuddy(pid, account, model, body, _stream, _proxy, signal) {
-  const sdk=buddySdk();
-  // 升级前的目录没有能力字段。在第一次聊天时从同一账号补取一次，不猜测能力。
-  if (!Array.isArray(account.toolModels)) {
-    await probeProvider(pid,signal,account.id);
+// 只复用严格延续的文本会话。缓存的是 SDK 连接和历史摘要，不缓存模型答案。
+const buddyIdle = new Map();
+const buddyActive = new Set();
+const buddyStats = { opened:0, resumed:0, handoffs:0, invalidated:0, saturated:0 };
+const BUDDY_MAX=4;
+const BUDDY_IDLE_MS=300_000;
+const sessionSalt=crypto.randomBytes(32);
+function digest(value) {
+  return crypto.createHmac("sha256",sessionSalt).update(JSON.stringify(value)).digest("hex");
+}
+function requestScope(req) {
+  const session=req?.headers?.["x-session-id"];
+  if(typeof session!=="string" || !session.trim() || session.length>256) return null;
+  return digest([session,req.headers["x-zcode-session-type"],req.headers["x-zcode-query-source"]]);
+}
+function closeBuddy(entry) {
+  if (!entry || entry.closed) return;
+  entry.closed=true;
+  clearTimeout(entry.timer);
+  if (buddyIdle.get(entry.scope)===entry) buddyIdle.delete(entry.scope);
+  entry.bridge.reply();
+  entry.session.close();
+}
+function retireBuddy(accountId) {
+  for(const e of [...buddyIdle.values(),...buddyActive]) {
+    if(accountId && e.account.id!==accountId) continue;
+    e.retired=true;
+    if(!buddyActive.has(e)) closeBuddy(e);
   }
-  const canCall=account.toolModels?.includes(model)===true;
-  const bridge=buddyToolOptions(sdk,body,canCall);
-  if (bridge.required && !bridge.available) return {kind:"result",status:400,errorText:"unsupported_tool"};
-  const deadline=AbortSignal.any([signal,AbortSignal.timeout(85000)].filter(Boolean));
-  return withBuddy(pid, account, deadline, async session => {
-    await session.setModel(model);
-    // 摘要只需要这一条明确请求；不传本机历史命令、设备名或工作区上下文。
-    await session.send(bridge.local ? "请调用 local_system_info 查询本机系统信息。" : buddyHistory(body.messages));
-    let packet;
-    for await (const event of session.stream()) {
-      if (deadline.aborted) throw new Error("cancelled");
-      if (event.type==="result") {packet=event;break;}
-      if (bridge.captured()) break;
+}
+function rememberBuddy(entry) {
+  if (entry.closed || entry.retired || cfg.enabled===false || !providerCfg(entry.pid).enabled ||
+      !allAccounts(entry.pid).includes(entry.account)) return closeBuddy(entry);
+  closeBuddy(buddyIdle.get(entry.scope));
+  entry.timer=setTimeout(()=>closeBuddy(entry),entry.waiting?90000:BUDDY_IDLE_MS);
+  entry.timer.unref();
+  buddyIdle.set(entry.scope,entry);
+}
+function canonicalHistory(messages) {
+  return messages.map(original=>{
+    // 缓存断点会从前一轮移动到最新消息，不是历史文本的一部分。
+    const {cache_control,cacheControl,...m}=original;
+    if(m.role==="assistant" && !m.tool_calls?.length && !m.reasoning_content &&
+      (typeof m.content==="string" || (Array.isArray(m.content) && m.content.every(c=>c.type==="text")))){
+      return {role:"assistant",content:buddyContent(m.content)};
     }
-    if (deadline.aborted) throw new Error("cancelled");
-    const usage={prompt_tokens:packet?.usage?.input_tokens??0,completion_tokens:packet?.usage?.output_tokens??0};
-    usage.total_tokens=usage.prompt_tokens+usage.completion_tokens;
+    return m;
+  });
+}
+function acceptsBuddyResult(entry,key,messages) {
+  if (entry.closed || entry.key!==key || entry.count!==messages.length-2) return false;
+  const assistant=messages.at(-2), result=messages.at(-1);
+  if (assistant?.role!=="assistant" || result?.role!=="tool" || assistant.tool_calls?.length!==1) return false;
+  const call=assistant.tool_calls[0];
+  if (call.id!==entry.waiting.id || result.tool_call_id!==call.id || call.function?.name!==entry.waiting.name) return false;
+  if (digest(safeJson(call.function.arguments))!==entry.waiting.args || buddyContent(assistant.content)!==entry.waiting.text) return false;
+  return entry.signature===digest(canonicalHistory(messages.slice(0,-2)));
+}
+
+function takeBuddy({scope,account,pid,model,body,bridge,sdk}) {
+  if (buddyActive.size>=BUDDY_MAX) {buddyStats.saturated++; return null;}
+  // SDK 不使用动态的每轮输出预算。把它算入连接身份会令 Agent 的每轮消息都强制冷启动。
+  const {messages,stream,stream_options,max_tokens,max_completion_tokens,...params}=body;
+  const last=messages.at(-1);
+  const question=messages.findLast(m=>m.role==="user");
+  const text=buddyContent(question?.content);
+  const reusable=scope && !bridge.local && !bridge.required && question && text.trim() &&
+    (typeof question.content==="string" || (Array.isArray(question.content) && question.content.every(c=>c.type==="text"))) &&
+    !messages.some(m=>m.role==="tool" || m.tool_calls?.length || (m.role==="assistant" && BUDDY_MARKUP.test(buddyContent(m.content))));
+  const key=digest([pid,model,account.id,account.type,account.access,account.proxy,account.toolModels,params]);
+  let entry=scope ? buddyIdle.get(scope) : null;
+  if (entry) {
+    clearTimeout(entry.timer);
+    buddyIdle.delete(scope);
+    if(entry.waiting && acceptsBuddyResult(entry,key,messages)){
+      buddyStats.handoffs++;
+      entry.toolResult=buddyContent(last.content);
+      entry.resumed=true;
+      entry.retired=true;
+      buddyActive.add(entry);
+      return entry;
+    }
+    if(entry.waiting || !reusable || last!==question || entry.key!==key || entry.count!==messages.length-1 ||
+      entry.signature!==digest(canonicalHistory(messages.slice(0,-1)))) {
+      closeBuddy(entry);
+      buddyStats.invalidated++;
+      entry=null;
+    }
+  }
+  const collision=scope && [...buddyActive].find(e=>e.scope===scope);
+  if (collision) collision.retired=true;
+  if (entry) {
+    buddyStats.resumed++;
+    entry.nextPrompt=text;
+    entry.resumed=true;
+  } else {
+    if (buddyIdle.size + buddyActive.size >= BUDDY_MAX) closeBuddy(buddyIdle.values().next().value);
+    const session=sdk.unstable_v2_createSession({...buddyOptions(pid,account),...bridge.options,model,includePartialMessages:true,maxTurns:32});
+    entry={scope,pid,model,key,account,bridge,session,resumed:false,turns:0,retired:!reusable || !!collision};
+    buddyStats.opened++;
+    entry.nextPrompt=bridge.local ? "请调用 local_system_info 查询本机系统信息。" : buddyHistory(messages);
+  }
+  buddyActive.add(entry);
+  return entry;
+}
+async function laneBuddy(pid,account,model,body,wantStream,_proxy,signal,scope,res) {
+  const sdk=buddySdk();
+  if (!Array.isArray(account.toolModels)) await probeProvider(pid,signal,account.id);
+  if (signal?.aborted) throw new Error("cancelled");
+  const options=buddyToolOptions(sdk,body,account.toolModels?.includes(model)===true);
+  if (options.required && !options.available) return {kind:"result",status:400,errorText:"unsupported_tool"};
+  const entry=takeBuddy({scope,account,pid,model,body,bridge:options,sdk});
+  if (!entry) return {kind:"result",status:503,busy:true,errorText:"gateway_busy"};
+  const {session,bridge}=entry;
+  const deadline=AbortSignal.any([signal,AbortSignal.timeout(85000)].filter(Boolean));
+  const cancel=()=>closeBuddy(entry);
+  deadline.addEventListener("abort",cancel,{once:true});
+  let keep=false;
+  try {
+    if (!entry.resumed) await session.setModel(model);
+    // SDK 正等待本轮的结构化结果时，沿用同一条流。不能在工具交接点启动第二个 CLI。
+    const continuation=!!entry.waiting;
+    const ready=!entry.retired && bridge.available ? bridge.prepare():null;
+    if(continuation){
+      bridge.reply(entry.toolResult);
+      entry.toolResult=undefined;
+      entry.waiting=undefined;
+    }else{
+      const prompt=entry.nextPrompt;
+      entry.nextPrompt=undefined;
+      await session.send(prompt);
+      entry.iterator=session.stream()[Symbol.asyncIterator]();
+    }
+    let packet,assistant;
+    let hold=false;
+    const pending=ready?.then(()=>({waiting:true}));
+    while(true) {
+      entry.nextEvent??=entry.iterator.next().then(event=>({event}),error=>({error}));
+      const received=pending?await Promise.race([entry.nextEvent,pending]):await entry.nextEvent;
+      if(received.waiting)break;
+      entry.nextEvent=undefined;
+      if(received.error)throw received.error;
+      if(received.event.done)break;
+      const event=received.event.value;
+      if(deadline.aborted)throw new Error("cancelled");
+      if(event.type==="assistant" && event.message?.usage) assistant=event.message.usage;
+      if (wantStream && res && !bridge.local && !bridge.required && event.type==="stream_event"
+          && !event.parent_tool_use_id && event.event?.type==="content_block_delta" && event.event.delta?.type==="text_delta"){
+        const text=event.event.delta.text;
+        // 跨分片标记只在完整正文通过检查后补发，禁止把半个 DSML 片段输出到 UI。
+        if(typeof text!=="string" || text.includes("<")) hold=true;
+        if(!hold && buddyDelta(res,model,text)===false){
+          await new Promise((resolve,reject)=>{
+            const done=()=>{cleanup();resolve()};
+            const abort=()=>{cleanup();reject(new Error("cancelled"))};
+            const cleanup=()=>{res.off("drain",done);deadline.removeEventListener("abort",abort)};
+            res.once("drain",done);deadline.addEventListener("abort",abort,{once:true});
+            if(deadline.aborted)abort();
+          });
+        }
+      }
+      if(event.type==="result"){packet=event;break;}
+      if(bridge.captured()) break;
+    }
+    if (deadline.aborted)throw new Error("cancelled");
+    const usage=buddyUsage(packet?.usage,entry.previous,assistant);
     const call=bridge.captured();
-    if (call?.local) return {kind:"result", status:200,result:{text:localSystemSummary(),finish:"stop",usage}};
-    if (call) return {kind:"result",status:200,result:{finish:"tool_calls",usage,
-      toolCalls:[{id:uid("call"),type:"function",function:{name:call.name,arguments:JSON.stringify(call.args)}}]}};
+    if (call?.local) return {kind:"result",status:200,result:{text:localSystemSummary(),finish:"stop",usage}};
+    if (call) {
+      const id=uid("call");
+      if (ready && !entry.retired) {
+        entry.waiting={id,name:call.name,args:digest(call.args),text:openResponses.get(res)?.text??""};
+        entry.signature=digest(canonicalHistory(body.messages));
+        entry.count=body.messages.length;
+        if (assistant) {
+          // SDK 的最终结果仍将包含本次工具请求，已交付的用量只结算一次。
+          const prior=entry.previous??{};
+          entry.previous=Object.fromEntries(["input_tokens","output_tokens","cache_read_input_tokens","cache_creation_input_tokens"].map(k=>[k,(tokenNumber(prior[k])??0)+(tokenNumber(assistant[k])??0)]));
+        }
+        keep=true;
+      }
+      return {kind:"result",status:200,result:{finish:"tool_calls",usage,
+        toolCalls:[{id,type:"function",function:{name:call.name,arguments:JSON.stringify(call.args)}}]}};
+    }
     if (bridge.required) return {kind:"result",status:422,errorText:"missing_tool_call"};
     const text=packet?.result;
     if (packet?.is_error || packet?.subtype!=="success" || !text?.trim()) {
@@ -2398,8 +2660,20 @@ async function laneBuddy(pid, account, model, body, _stream, _proxy, signal) {
     if (bridge.local || BUDDY_MARKUP.test(text)) {
       return {kind:"result",status:200,result:{text:"模型未完成有效的工具调用。本次没有执行命令，也没有取得查询结果。",finish:"stop",usage}};
     }
+    entry.turns++;
+    if (!entry.retired && entry.turns<30 && usage?.total_tokens !== undefined) {
+      entry.signature=digest(canonicalHistory([...body.messages,{role:"assistant",content:text}]));
+      entry.count=body.messages.length+1;
+      entry.previous=packet.usage;
+      keep=true;
+    }
     return {kind:"result",status:200,result:{text,finish:"stop",usage}};
-  },bridge.options);
+  } finally {
+    deadline.removeEventListener("abort",cancel);
+    buddyActive.delete(entry);
+    if (keep && !deadline.aborted) rememberBuddy(entry);
+    else closeBuddy(entry);
+  }
 }
 
 
@@ -2430,6 +2704,7 @@ async function startBuddyLogin(pid) {
       let account = pc.accounts.find(a => a.type === "buddy-session");
       if (!account) account = registerAccount(pid, { type:"buddy-session", label:providerDef(pid).name });
       account.enabled = true;
+      retireBuddy(account.id);
       delete account.models;
       delete account.toolModels;
       saveConfig();
@@ -2599,6 +2874,7 @@ async function adminRoute(req, res, path, query) {
     cfg.enabled = b.enabled !== false;
     saveConfig();
     if (!cfg.enabled) {
+      retireBuddy();
       try {
         writeFileSync(STATE_PATH, JSON.stringify({ pid: process.pid, port: cfg.server.port, authKey: cfg.server.authKey, stoppedAt: new Date().toISOString(), version: VERSION }), { mode: 0o600 });
       } catch {}
@@ -2624,7 +2900,7 @@ async function adminRoute(req, res, path, query) {
       pc.baseUrl = b.baseUrl;
       pc.endpointConfigured = true;
     }
-    if (b.enabled !== undefined) pc.enabled = !!b.enabled;
+    if (b.enabled !== undefined) {pc.enabled = !!b.enabled;if(!pc.enabled) for(const a of pc.accounts) retireBuddy(a.id);}
     saveConfig();
     return sendJson(res, 200, { ok: true });
   }
@@ -2669,6 +2945,7 @@ async function adminRoute(req, res, path, query) {
     if (!found) return sendJson(res, 404, { error: "account not found" });
     const b = safeJson((await readBody(req)).toString()) || {};
     const a = found.account;
+    retireBuddy(a.id);
     probes.delete(a.id); buddyProbes.delete(a.id);
     if (b.models!==undefined) {
       const models=normalizeModels(b.models);
@@ -2692,6 +2969,7 @@ async function adminRoute(req, res, path, query) {
   if (method === "DELETE" && segs[1] === "accounts" && segs[2]) {
     const found = findAccount(segs[2]);
     if (!found) return sendJson(res, 404, { error: "account not found" });
+    retireBuddy(segs[2]);
     probes.delete(segs[2]); buddyProbes.delete(segs[2]); health.delete(segs[2]);
     const pc = providerCfg(found.pid);
     pc.accounts = pc.accounts.filter((x) => x.id !== segs[2]);
@@ -2861,6 +3139,7 @@ async function adminRoute(req, res, path, query) {
     return sendJson(res, 200, { ok: true });
   }
   if (method === "POST" && path === "/admin/config/regenerate-key") {
+    retireBuddy();
     cfg.server.authKey = crypto.randomBytes(16).toString("hex");
     saveConfig(); writeStateFile();
     return sendJson(res, 200, { ok: true });
@@ -2892,7 +3171,10 @@ const server = http.createServer(async (req, res) => {
       const raw = await readBody(req, cfg.guard.maxBodyBytes || MAX_BODY_BYTES);
       const body = safeJson(raw.toString("utf8"));
       if (!body?.messages?.length) return writeError(res, 400, "missing messages", "invalid_request");
-      return await dispatchChat(req, res, body, body.stream === true, abortOnClose(req, res));
+      const signal=abortOnClose(req,res);
+      const scope=requestScope(req);
+      if(scope)signal.addEventListener("abort",()=>closeBuddy(buddyIdle.get(scope)),{once:true});
+      return await dispatchChat(req, res, body, body.stream === true, signal);
     }
     if (path === "/v1/messages" && req.method === "POST") {
       const raw = await readBody(req, cfg.guard.maxBodyBytes || MAX_BODY_BYTES);
@@ -2904,11 +3186,12 @@ const server = http.createServer(async (req, res) => {
       if (!candidates.length) return writeError(res, 400, `无法路由模型 "${openaiBody.model}"`);
       const errors = [];
       for (const target of candidates.slice(0, 5)) {
-        const account = pickAccount(target.pid,target.model);
+        const account = pickAccount(target.pid,target.model,requestScope(req));
         if (!account) { errors.push("account_missing"); continue; }
         const lane = LANES[providerDef(target.pid)?.lane || "openai"] || laneOpenai;
         try {
-          const out = await lane(target.pid, account, target.model, { ...openaiBody, stream: false }, false, parseProxyUrl(account.proxy), abortOnClose(req, res));
+          const out = await lane(target.pid, account, target.model, { ...openaiBody, stream: false }, false, parseProxyUrl(account.proxy), abortOnClose(req, res), requestScope(req));
+          if (out.busy) return writeError(res,503,"gateway_busy");
           const status = out.status ?? out.response?.status ?? 500;
           if (status === 200) {
             markSuccess(account.id);
@@ -2939,7 +3222,7 @@ const server = http.createServer(async (req, res) => {
           errors.push(`${target.pid}/${target.model}: HTTP ${status}`);
           if (status === 401 || status === 403 || status === 429 || status >= 500) { markFailure(account.id, cooldownMsFor(status), `HTTP ${status}`); continue; }
           break;
-        } catch (e) { errors.push(diagnostic(0,e)); markFailure(account.id, 30_000, diagnostic(0,e)); }
+        } catch (e) { if(res.destroyed)return; errors.push(diagnostic(0,e)); markFailure(account.id, 30_000, diagnostic(0,e)); }
       }
       return writeError(res, 502, `全部候选失败：\n${errors.slice(-4).join("\n")}`);
     }
@@ -2985,7 +3268,7 @@ function main() {
     console.error(`[zkali-allin] listen error: ${e.message}`);
     process.exit(1);
   });
-  for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => { removeStateFile(); process.exit(0); });
+  for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => { retireBuddy(); removeStateFile(); process.exit(0); });
 }
 
 main();
