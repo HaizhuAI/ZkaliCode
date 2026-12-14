@@ -25,10 +25,10 @@ describe("desktop product identity", () => {
   it("ZCODE_ENV=test 使用可与生产版并排安装的 Preview 身份", () => {
     expect(resolveDesktopProductIdentity({ ZCODE_ENV: "test" })).toEqual({
       flavor: "preview",
-      appId: "dev.zkali.app.preview",
-      productName: "zkali Preview",
-      linuxExecutableName: "zkali-preview",
-      linuxPackageName: "zkali-preview",
+      appId: "dev.zkalicode.app.preview",
+      productName: "ZkaliCode Preview",
+      linuxExecutableName: "zkalicode-preview",
+      linuxPackageName: "zkalicode-preview",
       cuaHelperInstallVariant: "preview",
     });
   });
@@ -80,10 +80,10 @@ describe("desktop product identity", () => {
     );
     expect(desktopProductIdentities.production).toEqual({
       flavor: "production",
-      appId: "dev.zkali.app",
-      productName: "zkali",
-      linuxExecutableName: "zkali",
-      linuxPackageName: "zkali",
+      appId: "dev.zkalicode.app",
+      productName: "ZkaliCode",
+      linuxExecutableName: "zkalicode",
+      linuxPackageName: "zkalicode",
       cuaHelperInstallVariant: null,
     });
   });
