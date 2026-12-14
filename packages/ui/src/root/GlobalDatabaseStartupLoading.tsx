@@ -79,7 +79,7 @@ export function GlobalDatabaseStartupLoading({
       </RootStartupLoading>
     );
   return (
-    <RootStartupLoading label={label} busy={!failed}>
+    <RootStartupLoading label={label} busy={!failed} silent={false}>
       <div
         className="flex w-full max-w-md flex-col items-center gap-3 px-6 text-center"
         data-testid="database-startup-status"

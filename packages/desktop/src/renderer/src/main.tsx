@@ -78,36 +78,6 @@ function registerE2EStoreBridgesIfEnabled() {
   });
 }
 
-// 初始化主题：默认 Zai dark，后续由 useTheme hook 接管
-{
-  const saved = localStorage.getItem("zcode-theme") || "zai-dark";
-  const resolved =
-    saved === "system"
-      ? window.matchMedia("(prefers-color-scheme: dark)").matches
-        ? "dark"
-        : "light"
-      : saved === "dark" || saved === "zai-dark" || saved.startsWith("zkali-")
-        ? "dark"
-        : "light";
-  const appliedTheme =
-    saved === "system"
-      ? resolved === "dark"
-        ? "zai-dark"
-        : "zai-light"
-      : saved === "dark"
-        ? "zai-dark"
-        : saved === "light"
-          ? "zai-light"
-          : saved;
-  if (resolved === "dark") document.documentElement.classList.add("dark");
-  document.documentElement.classList.toggle("theme-zai-light", appliedTheme === "zai-light");
-  document.documentElement.classList.toggle("theme-zai-dark", appliedTheme === "zai-dark");
-  document.documentElement.classList.toggle(
-    `theme-${appliedTheme}`,
-    appliedTheme.startsWith("zkali-"),
-  );
-}
-
 const isMacDesktop = navigator.userAgent.includes("Mac");
 const isWindowsDesktop = navigator.userAgent.includes("Windows");
 const isLinuxDesktop = !isMacDesktop && !isWindowsDesktop;
@@ -285,8 +255,7 @@ function StartupReadyNotifier() {
     // T5:React 首次 commit。供启动分阶段耗时计算 react_commit 段。
     (window as Window & { __ZCODE_REACT_COMMIT_AT__?: number }).__ZCODE_REACT_COMMIT_AT__ =
       Date.now();
-    // HTML 启动壳的弹出动画结束时，React 首屏可能还没 commit，直接移除壳会露出空白。
-    // 这里在 React commit 后通知 index.html，再由启动壳统一判断动画和 React ready 两个条件后退场。
+    // 通知 HTML 接管。静默恢复期间由原遮罩延续笔画动画，诊断界面与工作区立即放行。
     window.dispatchEvent(new Event("zcode-react-startup-ready"));
   }, []);
 
