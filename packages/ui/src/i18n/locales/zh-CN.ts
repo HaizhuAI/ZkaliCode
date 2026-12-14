@@ -4142,7 +4142,7 @@ const zhCN: Record<string, string> = {
   "settings.allinGw.manualModels": "手动设置此账号的模型",
   "settings.allinGw.modelIds": "填写模型 ID，多个用逗号分隔",
   "settings.allinGw.synced": "已同步 {count} 个模型",
-  "settings.allinGw.buddyHint": "使用腾讯官方 SDK 登录，按当前账号同步模型。支持文本对话，测试会发送一条简短请求。",
+  "settings.allinGw.buddyHint": "同步模型时读取官方工具能力。支持工具的模型可查询本机系统摘要。这里的测试只验证文本回复。",
   "settings.allinGw.login_required": "需要重新登录或更新 API Key。",
   "settings.allinGw.access_denied": "账号没有访问此模型的权限。",
   "settings.allinGw.rate_limit": "已达到请求或用量限制，请稍后重试。",

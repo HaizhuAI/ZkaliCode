@@ -270,9 +270,43 @@ async function seedOnce(options: {
   const currentConfig = current.personalProviders.get(primary.providerId as ProviderId);
   const currentIds = new Set(currentConfig?.personalModelIds ?? []);
   let added = 0;
+  let refreshed = 0;
   for (const id of modelIds) {
-    if (currentIds.has(id)) continue;
     const info = modelInfoById.get(id);
+    if (currentIds.has(id)) {
+      // 旧版把 WorkBuddy 全部保存为纯文本；仅跳过同名模型会导致改正后的能力永远无法生效。
+      // 只更新网关明确返回的能力，保留用户手动规则、启用状态、模型顺序和其他属性。
+      const advertised = info?.supportsToolCall;
+      if (advertised === undefined) continue;
+      const providerId = primary.providerId as ProviderId;
+      const original = current.personalModels.getExactRule(providerId, id);
+      if (
+        original?.type !== "provider-model" ||
+        original.config.properties?.supportsToolCall === advertised
+      )
+        continue;
+      const latest = await configService.read();
+      const rule = latest.personalModels.getExactRule(providerId, id);
+      if (
+        rule?.type !== "provider-model" ||
+        rule.config.properties?.supportsToolCall === advertised
+      )
+        continue;
+      const updated = rule.config.overlay(
+        new ModelConfig({
+          properties: new ModelPropertiesConfig({ supportsToolCall: advertised }),
+        }),
+      );
+      await configService.savePersonalModelDraft(
+        providerId,
+        id,
+        id,
+        updated,
+        latest.personalRevision,
+      );
+      refreshed++;
+      continue;
+    }
     try {
       await configService.addPersonalModel(
         primary.providerId as ProviderId,
@@ -304,6 +338,7 @@ async function seedOnce(options: {
     providerId: primary.providerId,
     modelCount: modelIds.length,
     added,
+    refreshed,
     removed,
   });
   return { seeded: true, providerId: primary.providerId, modelCount: modelIds.length };

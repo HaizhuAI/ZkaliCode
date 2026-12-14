@@ -4,6 +4,7 @@ import { mkdtemp, writeFile, readFile, rm, mkdir } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createRequire } from "node:module";
 import { spawn } from "node:child_process";
 import { test } from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
@@ -14,7 +15,7 @@ async function listen(s) {
   return s.address().port;
 }
 
-async function fixture(t) {
+async function fixture(t, useBuddy = false) {
   const home = await mkdtemp(join(tmpdir(), "allin-test-"));
   const root = join(home, ".zkalicode");
   await mkdir(root);
@@ -57,6 +58,49 @@ async function fixture(t) {
   const baseUrl = "http://127.0.0.1:" + port + "/v1";
   const server = { port: gwPort, authKey: "fixture" };
   const providers = { openai: { baseUrl }, anthropic: { baseUrl } };
+  if (useBuddy) {
+    const modules = join(root, "integrations", "workbuddy", "node_modules");
+    const sdkDir = join(modules, "@tencent-ai", "agent-sdk");
+    await mkdir(sdkDir, { recursive: true });
+    await mkdir(join(modules, "zod"));
+    await writeFile(
+      join(modules, "zod", "index.js"),
+      "module.exports=require(" +
+        JSON.stringify(createRequire(import.meta.url).resolve("zod")) +
+        ")",
+    );
+    await writeFile(join(sdkDir, "package.json"), '{"main":"index.js"}');
+    await writeFile(
+      join(sdkDir, "index.js"),
+      `
+      module.exports={
+        tool:(name,description,inputSchema,handler)=>({name,handler,inputSchema}),
+        createSdkMcpServer:args=>args,
+        unstable_v2_createSession:options=>({
+          async connect(){}, async setModel(){}, close(){},
+          async getAvailableModelsRaw(){await new Promise(r=>setTimeout(r,80));return [{id:"test",supportsToolCall:true},{id:"plain",supportsToolCall:false}]},
+          async send(value){this.prompt=value},
+          async *stream(){
+            if (this.prompt.includes("bad-markup")){
+              yield {type:"result",subtype:"success",result:"<｜｜DSML｜｜ calls><｜｜DSML｜｜ invoke name=\\"Bash\\">sensitive-command"};return;
+            }
+            if (this.prompt.includes("tool-result-37")) {
+              yield {type:"result",subtype:"success",result:"37"};return;
+            }
+            const tools=Object.values(options.mcpServers)[0]?.tools || [];
+            if(tools.some(t=>/Bash|PowerShell|Execute/i.test(t.name)))throw new Error("untrusted tool forwarded");
+            const first=tools[0];
+            if(first)await first.handler(first.name==="local_system_info"?{}:{city:"Rome"});
+            yield {type:"result",subtype:"success",result:"normal reply"};
+          }
+        })
+      }
+    `,
+    );
+    providers["workbuddy-ai"] = {
+      accounts: [{ id: "test-buddy", enabled: true, type: "buddy-session" }],
+    };
+  }
   await writeFile(join(root, "zkali-allin.json"), JSON.stringify({ server, providers }));
   const child = spawn(
     process.execPath,
@@ -221,4 +265,105 @@ test("gateway supports account-scoped discovery on compatible providers without 
     await call("/admin/accounts/" + id, {}, "DELETE");
     assert.deepEqual((await call("/admin/state")).providers[pid].models, []);
   }
+});
+
+test("WorkBuddy capability, structured calls, tool results and DSML fail closed", async (t) => {
+  const { call, gwPort } = await fixture(t, true);
+  assert.equal((await call("/admin/providers/workbuddy-ai/probe", {})).ok, true);
+  const pair = await Promise.all([
+    call("/admin/providers/workbuddy-ai/probe", {}),
+    call("/admin/providers/workbuddy-ai/probe", {}),
+  ]);
+  assert.ok(
+    pair.every((r) => r.ok),
+    "concurrent readers share the same model lookup",
+  );
+  const list = (await call("/v1/models")).data;
+  assert.equal(list.find((x) => x.id === "workbuddy-ai/test").supports_tool_call, true);
+  assert.equal(list.find((x) => x.id === "workbuddy-ai/plain").supports_tool_call, false);
+  const model = "workbuddy-ai/test",
+    url = "/v1/chat/completions";
+  const messages = [{ role: "user", content: "Weather in Rome?" }];
+  const weather = {
+    name: "get_weather",
+    parameters: { type: "object", properties: { city: { type: "string" } }, required: ["city"] },
+  };
+  const tools = [
+    { type: "function", function: { name: "Bash", parameters: { type: "object" } } },
+    { type: "function", function: weather },
+  ];
+  const result = (await call(url, { messages, model, tools })).choices[0];
+  assert.equal(result.finish_reason, "tool_calls");
+  const invocation = result.message.tool_calls[0];
+  assert.equal(invocation.function.name, "get_weather");
+  assert.deepEqual(JSON.parse(invocation.function.arguments), { city: "Rome" });
+  const follow = await call(url, {
+    model,
+    tools,
+    messages: [
+      ...messages,
+      result.message,
+      { role: "tool", tool_call_id: invocation.id, content: "tool-result-37" },
+    ],
+  });
+  assert.equal(follow.choices[0].message.content, "37");
+  for (const params of [{ tool_choice: "none" }, { model: "workbuddy-ai/plain" }]) {
+    const reply = await call(url, { model, messages, tools, ...params });
+    assert.equal(reply.choices[0].message.content, "normal reply");
+  }
+  const markup = await call(url, { model, messages: [{ role: "user", content: "bad-markup" }] });
+  assert.doesNotMatch(JSON.stringify(markup), /DSML|sensitive-command/);
+  const system = await call(url, {
+    model,
+    messages: [{ role: "user", content: "请查询本机系统信息" }],
+  });
+  assert.match(system.choices[0].message.content, /CPU/u);
+  const oldConversation = await call(url, {
+    model,
+    messages: [
+      { role: "assistant", content: "<｜｜DSML｜｜ calls> old" },
+      { role: "user", content: "查一下电脑配置" },
+    ],
+  });
+  assert.match(oldConversation.choices[0].message.content, /物理内存/u);
+  for (const params of [
+    { model: "workbuddy-ai/plain" },
+    { tool_choice: "none" },
+    { messages: [{ role: "user", content: "不要查询系统信息" }] },
+    { messages: [{ role: "user", content: "如何查询系统信息" }] },
+  ]) {
+    const noInfo = await call(url, {
+      model,
+      messages: [{ role: "user", content: "查询系统信息" }],
+      ...params,
+    });
+    assert.doesNotMatch(noInfo.choices[0].message.content, /物理内存/u);
+  }
+  const refused = await call(url, {
+    model,
+    messages,
+    tools,
+    tool_choice: { type: "function", function: { name: "Bash" } },
+  });
+  assert.ok(refused.status >= 400);
+  assert.equal(refused.choices, undefined);
+  const stream = async (path, body) => {
+    const r = await fetch("http://127.0.0.1:" + gwPort + path, {
+      method: "POST",
+      headers: { authorization: "Bearer fixture", "content-type": "application/json" },
+      body: JSON.stringify({ ...body, stream: true }),
+    });
+    return r.text();
+  };
+  const sse = await stream(url, { model, messages, tools });
+  assert.match(sse, /"finish_reason":"tool_calls"/);
+  assert.match(sse, /get_weather/);
+  const anthropic = await stream("/v1/messages", {
+    model,
+    messages,
+    tools: [{ name: weather.name, input_schema: weather.parameters }],
+  });
+  assert.match(anthropic, /"type":"input_json_delta"/);
+  assert.match(anthropic, /"stop_reason":"tool_use"/);
+  assert.match(anthropic, /get_weather/);
 });

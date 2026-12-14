@@ -4432,7 +4432,7 @@ const enUS: Record<string, string> = {
   "settings.allinGw.manualModels": "Set models for this account",
   "settings.allinGw.modelIds": "Model IDs separated by commas",
   "settings.allinGw.synced": "Synced {count} models",
-  "settings.allinGw.buddyHint": "Sign in through the official Tencent SDK to sync models for this account. Text chat only. Testing sends one short request.",
+  "settings.allinGw.buddyHint": "Sync to check tool support. Compatible models can request a read-only system summary. Test checks a text reply only.",
   "settings.allinGw.login_required": "Sign in again or update the API key.",
   "settings.allinGw.access_denied": "This account cannot access this model.",
   "settings.allinGw.rate_limit": "Rate or usage limit reached. Try again later.",
