@@ -226,6 +226,7 @@ try {
   if (!valid) output.fail.push("tool");
   const state = await post("/admin/state");
   output.sessions = state.sessions;
+  if (state.sessions?.handoffs !== 1) output.fail.push("handoff");
   if (!state.sessions?.resumed || !output.rounds.some((r) => r.cache > 0))
     output.fail.push("cache");
   console.log(
