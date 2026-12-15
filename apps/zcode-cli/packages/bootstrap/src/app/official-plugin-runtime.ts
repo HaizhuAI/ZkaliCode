@@ -59,10 +59,20 @@ export async function writeOfficialPluginRuntimeManifest(
     string,
     unknown
   >;
-  // skill-only / command-only 类型的 official plugin 不带 mcpServers，直接跳过 rewrite。
-  // 之前这里无脑 asRecord(manifest.mcpServers) 会对 undefined 抛错，
-  // 把 seed 流程整个阻断，连带 listZCodeSkills 拉不出 plugin skill。
-  if (manifest.mcpServers === undefined) return;
+  // 只有技能的插件不重写入口，但不能保留被外部替换的旧清单。
+  if (manifest.mcpServers === undefined) {
+    if (
+      input.sourceManifestContents !== undefined &&
+      currentContents !== input.sourceManifestContents
+    ) {
+      await writeTextFileAtomicallyWithRetry(
+        manifestPath,
+        input.sourceManifestContents,
+        input.retryBudget ?? createOfficialPluginCacheRetryBudget(),
+      );
+    }
+    return;
+  }
   const mcpServers = asRecord(manifest.mcpServers);
   const hostPrefixArgs = officialPluginHostPrefixArgs();
   if (!hostPrefixArgs) return;
@@ -89,7 +99,12 @@ export async function writeOfficialPluginRuntimeManifest(
     // 文档插件使用 dist/server.mjs；统一覆盖成 dist/mcp/server.js 会导致启动失败。
     mcpServer.args = [
       ...hostPrefixArgs,
-      ...serverArgs.map((arg) => arg.replaceAll("${ZCODE_PLUGIN_ROOT}", input.rootPath)),
+      ...serverArgs.map((arg) => {
+        // Windows 上直接替换拼出混合分隔符，路径识别与缓存比对都可能失败。
+        const base = "${ZCODE_PLUGIN_ROOT}";
+        if (arg.startsWith(base + "/")) return join(input.rootPath, arg.slice(base.length + 1));
+        return arg.replaceAll(base, () => input.rootPath);
+      }),
     ];
     mcpServer.env = {
       ...mcpServerEnv,

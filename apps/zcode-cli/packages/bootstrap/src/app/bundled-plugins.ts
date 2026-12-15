@@ -21,6 +21,9 @@ import {
   pathExists,
   readOfficialPluginBuildIdentity,
   readOfficialPluginFileFacts,
+  findMissingPluginFiles,
+  resolveFilesystemPluginRoot,
+  stagePluginFiles,
 } from "./official-plugin-cache-fs.js";
 import {
   OFFICIAL_PLUGIN_DEFINITIONS,
@@ -349,7 +352,7 @@ async function prepareBundledOfficialPlugins(
                     signal,
                   )
                 : plugin.files;
-            for (const file of files) {
+            await stagePluginFiles(files, async (file) => {
               signal?.throwIfAborted();
               const bytes = await readSeedFileBytes(source, plugin, file, signal);
               signal?.throwIfAborted();
@@ -367,7 +370,7 @@ async function prepareBundledOfficialPlugins(
               await writeFile(outputPath, bytes, { signal });
               signal?.throwIfAborted();
               await chmod(outputPath, modeForSeedFile(file.path, file.mode));
-            }
+            });
 
             signal?.throwIfAborted();
             // 延后枚举后，源入口可能在检查与复制之间消失；不能给残缺目录写成功 marker。
@@ -528,30 +531,39 @@ function resolveSeaSeedSource(): OfficialPluginSeedSource | undefined {
 async function resolveFilesystemSeedSource(
   signal: AbortSignal,
 ): Promise<OfficialPluginSeedSource | undefined> {
-  const plugins: OfficialPluginSeedPluginSource[] = [];
-  for (const definition of OFFICIAL_PLUGIN_DEFINITIONS) {
-    signal.throwIfAborted();
-    const rootPath = await resolveFilesystemPluginRoot(definition, signal);
-    if (!rootPath) continue;
-    // Desktop 每次重开都全量读源文件算 SHA 会放大慢 IO；资源更新改由发布版本负责。
-    const missingSeedPaths: string[] = [];
-    for (const path of definition.requiredSeedPaths ?? []) {
-      signal.throwIfAborted();
-      if (!(await pathExists(join(rootPath, ...path.split("/"))))) missingSeedPaths.push(path);
-    }
-    plugins.push({
-      definition,
-      files: [
-        {
-          path: ".zcode-plugin/plugin.json",
-          sourcePath: join(rootPath, ".zcode-plugin", "plugin.json"),
-        },
-      ],
-      buildIdentity: await readOfficialPluginBuildIdentity(rootPath, definition, signal),
-      missingSeedPaths,
-      rootPath,
-    });
-  }
+  // 每个插件的查找顺序不变，独立插件和必备文件并发检查，避免串行等待上百次磁盘 IO。
+  const baseDirs = candidateBaseDirs();
+  const located = await Promise.all(
+    OFFICIAL_PLUGIN_DEFINITIONS.map(
+      async (definition): Promise<OfficialPluginSeedPluginSource | undefined> => {
+        signal.throwIfAborted();
+        const rootPath = await resolveFilesystemPluginRoot(
+          baseDirs,
+          definition.rootCandidates,
+          signal,
+        );
+        if (!rootPath) return undefined;
+        const missingSeedPaths = await findMissingPluginFiles(
+          rootPath,
+          definition.requiredSeedPaths,
+        );
+        signal.throwIfAborted();
+        return {
+          definition,
+          files: [
+            {
+              path: ".zcode-plugin/plugin.json",
+              sourcePath: join(rootPath, ".zcode-plugin", "plugin.json"),
+            },
+          ],
+          buildIdentity: await readOfficialPluginBuildIdentity(rootPath, definition, signal),
+          missingSeedPaths,
+          rootPath,
+        };
+      },
+    ),
+  );
+  const plugins = located.filter((plugin) => plugin !== undefined);
   if (plugins.length === 0) return undefined;
   return {
     kind: "filesystem",
@@ -586,20 +598,6 @@ function readSeaManifest(sea: SeaModule): SeaOfficialPluginManifest | undefined 
   } catch {
     return undefined;
   }
-}
-
-async function resolveFilesystemPluginRoot(
-  definition: OfficialPluginDefinition,
-  signal: AbortSignal,
-): Promise<string | undefined> {
-  for (const baseDir of candidateBaseDirs()) {
-    for (const relativePath of definition.rootCandidates) {
-      signal.throwIfAborted();
-      const rootPath = resolve(baseDir, relativePath);
-      if (await pathExists(join(rootPath, ".zcode-plugin", "plugin.json"))) return rootPath;
-    }
-  }
-  return undefined;
 }
 
 async function readSeedFileBytes(
@@ -712,10 +710,7 @@ async function isSeedUsable(
     return false;
   }
 
-  for (const requiredPath of definition.requiredSeedPaths ?? []) {
-    if (!(await pathExists(join(targetRoot, ...requiredPath.split("/"))))) return false;
-  }
-  return true;
+  return (await findMissingPluginFiles(targetRoot, definition.requiredSeedPaths)).length === 0;
 }
 
 async function findUsableOfficialPluginFallback(

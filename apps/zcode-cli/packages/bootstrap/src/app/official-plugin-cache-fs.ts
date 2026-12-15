@@ -1,6 +1,6 @@
 import { access, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
-import { dirname, join, sep } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 
 const DEFAULT_RETRY_DURATION_MS = 1_500;
 const RETRY_DELAYS_MS = [25, 50, 100] as const;
@@ -140,23 +140,49 @@ export async function readOfficialPluginFileFacts(
   paths: readonly string[],
 ): Promise<string | undefined> {
   try {
-    const facts = [];
-    for (const path of paths) {
-      const info = await stat(path, { bigint: true });
-      facts.push([
-        path,
-        String(info.dev),
-        String(info.ino),
-        String(info.size),
-        String(info.mtimeNs),
-        String(info.ctimeNs),
-        String(info.mode),
-      ]);
-    }
+    // 先后两次复核必须保留路径顺序，同批次的只读 stat 互不依赖。
+    const facts = await Promise.all(
+      paths.map(async (path) => {
+        const info = await stat(path, { bigint: true });
+        return [
+          path,
+          String(info.dev),
+          String(info.ino),
+          String(info.size),
+          String(info.mtimeNs),
+          String(info.ctimeNs),
+          String(info.mode),
+        ];
+      }),
+    );
     return JSON.stringify(facts);
   } catch {
     return undefined;
   }
+}
+
+// 单文件串行复制会阻塞冷启动。使用固定数量的 worker，并在失败后等已开始的文件
+// 全部落定再返回，防止上层删除临时目录时仍有写入造成 ENOTEMPTY。
+const STAGING_CONCURRENCY = 4;
+export async function stagePluginFiles<T>(
+  files: readonly T[],
+  copy: (file: T) => Promise<void>,
+): Promise<void> {
+  const iterator = files.values();
+  let failure: { error: unknown } | undefined;
+  const worker = async () => {
+    while (!failure) {
+      const item = iterator.next();
+      if (item.done) return;
+      try {
+        await copy(item.value);
+      } catch (error) {
+        failure ??= { error };
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(files.length, STAGING_CONCURRENCY) }, worker));
+  if (failure) throw failure.error;
 }
 
 export async function collectOfficialPluginSourceFiles(
@@ -219,6 +245,33 @@ function shouldIncludePluginFile(
   }
   const [topLevel] = relativePath.split("/");
   return topLevel !== undefined && allowedTopLevelPaths.has(topLevel);
+}
+
+// 按发行目录顺序查找，避免 cwd 中的同名清单抢占随包资源。
+export async function resolveFilesystemPluginRoot(
+  baseDirs: readonly string[],
+  rootCandidates: readonly string[],
+  signal: AbortSignal,
+): Promise<string | undefined> {
+  for (const baseDir of baseDirs) {
+    for (const relativePath of rootCandidates) {
+      signal.throwIfAborted();
+      const rootPath = resolve(baseDir, relativePath);
+      if (await pathExists(join(rootPath, ".zcode-plugin", "plugin.json"))) return rootPath;
+    }
+  }
+  return undefined;
+}
+
+// 源目录和缓存使用同一份必备文件校验。并发执行只读检查，按原顺序报告缺失项。
+export async function findMissingPluginFiles(
+  rootPath: string,
+  paths: readonly string[] = [],
+): Promise<string[]> {
+  const found = await Promise.all(
+    paths.map((path) => pathExists(join(rootPath, ...path.split("/")))),
+  );
+  return paths.filter((_, index) => !found[index]);
 }
 
 export async function pathExists(path: string): Promise<boolean> {

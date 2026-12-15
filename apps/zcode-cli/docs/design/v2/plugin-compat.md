@@ -995,3 +995,15 @@ Minimum P0 coverage:
 ## Plugin Creator local development marketplace
 
 The bundled plugin-creator follows the local development lifecycle in [the creator spec](../../../../../docs/plugin-creator.md#本地-dev-市场闭环). It prepares source files and a dev marketplace catalog in the selected workspace, then guides the user to add the market, install/update the plugin and try it through the existing UI. A global CLI or Node installation is not a prerequisite. Registration and installation remain owned by the existing plugin services and Host User inventory; project scope is not a separate installation namespace. No new plugin tool, protocol or installation registry is introduced.
+
+### All In 1.5.0 and bundled plugin restoration
+
+The bundled zkali plugin is 2.0.1. A version change invalidates the prior same-version cache so that the CLI startup hook and desktop ship the same gateway. Under a single install lock, preparation runs before clearing the suppression marker. Discovery consumes those prepared roots exactly once with freshly loaded settings. This reuse ends at lock release. A separate discovery still performs its own verification. Independent metadata checks retain the order of definitions and required paths.
+
+~~~text
+install lock → verify current bundled files → commit suppression change → reload config → discover using this preparation → release
+~~~
+
+Official stdio entries rooted at the plugin placeholder use the native path separator. Flags, URLs and other arguments retain their syntax. Skill-only cached manifests must match the packaged source even if the cache was replaced during a preparation check.
+
+Within one plugin's existing cache lock, the installer stages at most four files concurrently. If any operation fails or the startup signal is cancelled, in-flight writes must settle before temporary-directory cleanup. No marker is published until all copies and integrity checks succeed. Plugin order and the lock deadline are unchanged.

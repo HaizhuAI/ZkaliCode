@@ -295,6 +295,14 @@ function countVisibleMarketplacePlugins(
 export async function resolveZCodePlugins(
   options: ResolveZCodePluginsOptions = {},
 ): Promise<PluginLoadOutcome> {
+  return discoverPreparedPlugins(options);
+}
+
+// 同一安装事务内复用刚验证的官方资源。独立发现不能传入上次事务的准备结果。
+async function discoverPreparedPlugins(
+  options: ResolveZCodePluginsOptions,
+  preparedRoots?: string[],
+): Promise<PluginLoadOutcome> {
   const resolve = async (): Promise<PluginLoadOutcome> => {
     options.pluginPreparation?.signal.throwIfAborted();
     const context = await resolvePluginContext(options);
@@ -317,14 +325,16 @@ export async function resolveZCodePlugins(
         remoteSessionId: options.remoteSessionId,
         config: configResult.config.plugins,
         env: options.env ?? process.env,
-        officialPluginRoots: await resolveOfficialPluginRoots({
-          preparation: options.pluginPreparation,
-          extraRoots: options.officialPluginRoots,
-          // cache 锁冲突已从 fatal 改为 degraded，普通插件入口也必须保留诊断日志。
-          logger: options.logger,
-          storageRoot: pluginStorageRoot,
-          suppressedBuiltins: new Set(configResult.config.plugins.suppressedBuiltins),
-        }),
+        officialPluginRoots:
+          preparedRoots ??
+          (await resolveOfficialPluginRoots({
+            preparation: options.pluginPreparation,
+            extraRoots: options.officialPluginRoots,
+            // cache 锁冲突已从 fatal 改为 degraded，普通插件入口也必须保留诊断日志。
+            logger: options.logger,
+            storageRoot: pluginStorageRoot,
+            suppressedBuiltins: new Set(configResult.config.plugins.suppressedBuiltins),
+          })),
         officialPluginsEnabledByDefault: DEFAULT_ENABLED_OFFICIAL_PLUGIN_IDS,
         storageRoot: pluginStorageRoot,
         workingDirectory,
@@ -791,13 +801,16 @@ async function installZCodeMarketplacePluginLocked(
     // 直接安装必须复用 restore，避免把同一份官方 cache 写进 installed_plugins.json，
     // 否则卸载/更新会把内置资产误判成用户安装并破坏恢复语义。
     // 安装与恢复属于同一次持锁操作；复用核心，不重复获取文件锁。
-    await restoreBuiltinPluginCore({ ...options, configResult, pluginId });
+    const preparedRoots = await restoreBuiltinPluginCore({ ...options, configResult, pluginId });
     const fresh = await resolvePluginContext({ ...options, configResult: undefined });
-    const outcome = await resolveZCodePlugins({
-      ...options,
-      configResult: fresh.configResult,
-      pluginStorageRoot: fresh.pluginStorageRoot,
-    });
+    const outcome = await discoverPreparedPlugins(
+      {
+        ...options,
+        configResult: fresh.configResult,
+        pluginStorageRoot: fresh.pluginStorageRoot,
+      },
+      preparedRoots,
+    );
     const restored = outcome.plugins.find((plugin) => plugin.id === pluginId);
     if (!restored) {
       return {
@@ -1033,7 +1046,7 @@ function applySparsePaths(
  * 调用方可能已经持有同一 storageRoot 的 storage lock（例如协议 install handler），
  * 因此核心不能再次获取 promise-chain lock；公开入口再负责提供锁保护。
  */
-async function restoreBuiltinPluginCore(options: RestoreBuiltinPluginOptions): Promise<void> {
+async function restoreBuiltinPluginCore(options: RestoreBuiltinPluginOptions): Promise<string[]> {
   const zcodeCuaPluginId = ZCODE_CUA_OFFICIAL_PLUGIN_ID;
   if (
     options.pluginId === zcodeCuaPluginId &&
@@ -1047,15 +1060,20 @@ async function restoreBuiltinPluginCore(options: RestoreBuiltinPluginOptions): P
   // 准备取消或失败时不能先改变配置；seed 不按抑制态过滤，成功后再提交恢复。
   options.pluginPreparation?.signal.throwIfAborted();
   options.pluginPreparation?.invalidate();
-  await resolveOfficialPluginRoots({
+  const roots = await resolveOfficialPluginRoots({
     preparation: options.pluginPreparation,
+    extraRoots: options.officialPluginRoots,
+    logger: options.logger,
     storageRoot: pluginStorageRoot,
   });
   options.pluginPreparation?.signal.throwIfAborted();
   await removeSuppressedBuiltinInFileConfig(configResult.sources.user.path, options.pluginId);
+  return roots;
 }
 
-export const restoreBuiltinPlugin = pluginMutation(restoreBuiltinPluginCore);
+export const restoreBuiltinPlugin = pluginMutation(async (options: RestoreBuiltinPluginOptions) => {
+  await restoreBuiltinPluginCore(options);
+});
 
 export const configureZCodePlugin = pluginMutation(configureZCodePluginLocked);
 async function configureZCodePluginLocked(options: ConfigureZCodePluginOptions): Promise<void> {

@@ -4,9 +4,36 @@ import {
   getOfficialPluginCacheRetryAttempts,
   isTransientOfficialPluginCacheFsError,
   retryOfficialPluginCacheFs,
+  stagePluginFiles,
 } from "../src/app/official-plugin-cache-fs.js";
 
 describe("official plugin cache fs helpers", () => {
+  it("bounds staging and drains pending writes before propagating the first failure", async () => {
+    const release = Promise.withResolvers<void>();
+    const pending = new Set<number>();
+    const started: number[] = [];
+    const failure = new Error("staging failed");
+    const copy = stagePluginFiles([0, 1, 2, 3, 4, 5], async (index) => {
+      started.push(index);
+      if (index === 1) throw failure;
+      pending.add(index);
+      await release.promise;
+      pending.delete(index);
+    });
+    let cleanupStarted = false;
+    const observed = copy.catch((error) => {
+      cleanupStarted = true;
+      expect(pending.size).toBe(0);
+      return error;
+    });
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(started).toEqual([0, 1, 2, 3]);
+    expect(cleanupStarted).toBe(false);
+    release.resolve();
+    expect(await observed).toBe(failure);
+    expect(started).toHaveLength(4);
+  });
+
   it("retries an asynchronous rejection and yields during retry waits", async () => {
     const waiting = Promise.withResolvers<void>();
     const release = Promise.withResolvers<void>();
