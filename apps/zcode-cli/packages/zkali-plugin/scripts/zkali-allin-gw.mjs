@@ -26,7 +26,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import zlib from "node:zlib";
 
-const VERSION = "1.4.0";
+const VERSION = "1.5.0";
 const DEFAULT_PORT = 17332;
 const HOST = "127.0.0.1";
 const CONFIG_DIR = process.env.ZCODE_HOME?.trim() || join(process.env.ZCODE_DATA_BASE_DIR?.trim() || homedir(), ".zkalicode");
@@ -450,6 +450,10 @@ async function collectStream(stream, stallMs = STREAM_STALL_MS, signal = null) {
 
 function sanitizeBody(body, keepFields = []) {
   const out = { ...body };
+  // 部分纯文本上游即使收到 none 也会因 tools 字段存在而报错。
+  if (out.tool_choice==="none") {
+    delete out.tools; delete out.tool_choice; delete out.parallel_tool_calls;
+  }
   for (const f of STRIPPED_FIELDS) if (!keepFields.includes(f)) delete out[f];
   return out;
 }
@@ -580,18 +584,22 @@ function anthropicToOpenai(body) {
     for (const part of content || []) {
       if (part.type === "text") texts.push(part.text);
       else if (part.type === "tool_use") toolCalls.push({ id: part.id, type: "function", function: { name: part.name, arguments: JSON.stringify(part.input || {}) } });
-      else if (part.type === "tool_result") messages.push({ role: "tool", tool_call_id: part.tool_use_id, content: typeof part.content === "string" ? part.content : JSON.stringify(part.content || "") });
+      else if (part.type === "tool_result") messages.push({ role: "tool", tool_call_id: part.tool_use_id,
+        ...(part.is_error===true ? {is_error:true} : {}),
+        content: typeof part.content === "string" ? part.content : JSON.stringify(part.content || "") });
       else if (part.type === "image") texts.push("[image omitted]");
     }
     const msg = { role: m.role === "assistant" ? "assistant" : "user", content: texts.join("\n") };
     if (toolCalls.length) msg.tool_calls = toolCalls;
-    messages.push(msg);
+    // 纯 tool_result 已经映射为 tool。额外的空 user 会让待回传 ID 永远无法匹配。
+    if (texts.length || toolCalls.length) messages.push(msg);
   }
   if (sysParts.length) messages.unshift({ role: "system", content: sysParts.join("\n\n") });
   const out = { model: body.model, messages, stream: !!body.stream };
   if (Array.isArray(body.tools)) out.tools=body.tools.filter(t=>t?.name && t.input_schema).map(t=>({
     type:"function",function:{name:t.name,description:t.description,parameters:t.input_schema}
   }));
+  if (body.tool_choice?.disable_parallel_tool_use===true) out.parallel_tool_calls=false;
   if (body.tool_choice?.type==="tool") out.tool_choice={type:"function",function:{name:body.tool_choice.name}};
   else if (body.tool_choice?.type==="any") out.tool_choice="required";
   else if (body.tool_choice?.type==="none") out.tool_choice="none";
@@ -609,7 +617,7 @@ function openaiToAnthropic(result, model) {
   for (const t of result.toolCalls || []) content.push({ type: "tool_use", id: t.id, name: t.function?.name, input: safeJson(t.function?.arguments || "{}") || {} });
   return { id: `msg_${crypto.randomBytes(12).toString("hex")}`, type: "message", role: "assistant", model,
            content: content.length ? content : [{ type: "text", text: "" }],
-           stop_reason: result.finish === "tool_calls" ? "tool_use" : "end_turn",
+           stop_reason: result.toolCalls?.length ? "tool_use" : result.finish==="length" ? "max_tokens" : "end_turn",
            usage: anthropicUsage(result.usage) };
 }
 
@@ -687,6 +695,7 @@ async function laneAnthropic(pid, account, model, body, wantStream, proxy, signa
       pushAnthropicMsg("user", [{
         type: "tool_result",
         tool_use_id: m.tool_call_id || "tool_call",
+        ...(m.is_error===true ? {is_error:true} : {}),
         content: typeof m.content === "string" ? m.content : JSON.stringify(m.content ?? ""),
       }]);
       continue;
@@ -719,6 +728,14 @@ async function laneAnthropic(pid, account, model, body, wantStream, proxy, signa
   if (body.top_p != null) upstreamBody.top_p = body.top_p;
   if (body.stop) upstreamBody.stop_sequences = Array.isArray(body.stop) ? body.stop : [body.stop];
   if (body.tools?.length) upstreamBody.tools = body.tools.map((t) => ({ name: t.function?.name, description: t.function?.description || "", input_schema: t.function?.parameters || { type: "object" } }));
+  if (upstreamBody.tools) {
+    const name=body.tool_choice?.function?.name;
+    if (body.tool_choice==="none") delete upstreamBody.tools;
+    else upstreamBody.tool_choice={
+      ...(name?{type:"tool",name}:{type:body.tool_choice==="required"?"any":"auto"}),
+      ...(body.parallel_tool_calls===false?{disable_parallel_tool_use:true}:{}),
+    };
+  }
   upstreamBody.stream = true; // 上游总是流式，聚合还原
   const r = await upstream(base.replace(/\/v1$/, "")+"/v1/messages", {
     method: "POST",
@@ -813,6 +830,12 @@ async function laneCodex(pid, account, model, body, wantStream, proxy, signal) {
   const instructions = (body.messages || []).filter((m) => ["system", "developer"].includes(m.role)).map((m) => typeof m.content === "string" ? m.content : (Array.isArray(m.content) ? m.content.map((c) => c?.text || "").join("\n") : "")).join("\n\n");
   const upstreamBody = { model, instructions: instructions || "", input, stream: true, store: false };
   if (body.tools?.length) upstreamBody.tools = body.tools.map((t) => ({ type: "function", name: t.function?.name, description: t.function?.description || "", parameters: t.function?.parameters || {} }));
+  if (upstreamBody.tools) {
+    const name=body.tool_choice?.function?.name;
+    if (body.tool_choice==="none") delete upstreamBody.tools;
+    else if (body.tool_choice) upstreamBody.tool_choice=name?{type:"function",name}:body.tool_choice;
+    if (typeof body.parallel_tool_calls==="boolean") upstreamBody.parallel_tool_calls=body.parallel_tool_calls;
+  }
   const sessionId = account?.fields?.sessionId || crypto.randomUUID();
   const r = await upstream(`${base}/responses`, {
     method: "POST",
@@ -2077,8 +2100,64 @@ function allAccounts(pid) {
   return (p.accounts || []).filter(a=>a.enabled !== false && (a.access || (isBuddy(pid) && a.type==="buddy-session")));
 }
 
-function pickAccount(pid,model,scope) {
-  const accs = allAccounts(pid).filter(a=>accountModels(pid,a).includes(model) && healthOf(a.id).cooldownUntil<=now());
+function needsTools(body) {
+  return body.tool_choice!=="none" && (body.tools?.length>0 || body.tool_choice==="required" ||
+    body.tool_choice?.type==="function" || body.messages.some(m=>m?.role==="tool" || m?.tool_calls?.length));
+}
+const TEXT_LANES=new Set(["catpaw","qoder","deepseek-web","antigravity"]);
+function accountSupportsTools(pid,model,account) {
+  if (TEXT_LANES.has(providerDef(pid)?.lane)) return false;
+  if (isBuddy(pid)) return account.toolModels?.includes(model)===true;
+  return !account.textModels?.includes(model);
+}
+// SDK 目录是候选清单。明确的账号模型拒绝只影响该二元组，不能拖累同账号的其他模型。
+function buddyRestriction(pid, account, model) {
+  if (!isBuddy(pid)) return null;
+  const code=account.modelRestrictions?.[model];
+  return code==="access_denied" || code==="model_unavailable" ? code : null;
+}
+function sdkRestriction(error) {
+  if (error?.name!=="ExecutionError") return null;
+  // 官方 SDK 的 400 错误在 model 与原因之间插入方括号模型名，部分还带服务标识。
+  // 只识别首行的确定性错误，后续推荐列表、请求原文与用户标识不能返给客户端。
+  const message=String(error.message).split(/\r?\n/,1)[0].slice(0,600);
+  const reason=/^400\s+model(?:\s+\[[^\]]{1,256}\])?\s+(.+)$/i.exec(message)?.[1] ?? "";
+  if (/^(?:is )?not allowed for (?:the )?user\b/i.test(reason)) return "access_denied";
+  if (/^service(?:\s+\S+)?\s+not found\b/i.test(reason)) return "model_unavailable";
+  return null;
+}
+function setBuddyRestriction(pid,account,model,code) {
+  if (!isBuddy(pid) || !allAccounts(pid).includes(account) || !accountModels(pid,account).includes(model) ||
+      buddyRestriction(pid,account,model)===code) return;
+  const previous=account.modelRestrictions;
+  const updated={...previous,[model]:code};
+  if (!code) delete updated[model];
+  if (Object.keys(updated).length) account.modelRestrictions=updated;
+  else delete account.modelRestrictions;
+  try {saveConfig();} catch (error) {
+    account.modelRestrictions=previous;
+    throw error;
+  }
+}
+function deniedRoute(model) {
+  if (typeof model!=="string") return null;
+  const slash=model.indexOf("/");
+  const pid=model.slice(0,slash), id=model.slice(slash+1);
+  if (slash<1 || !isBuddy(pid) || !providerCfg(pid).enabled) return null;
+  const accounts=allAccounts(pid).filter(a=>accountModels(pid,a).includes(id));
+  if (!accounts.length || accounts.some(a=>!buddyRestriction(pid,a,id))) return null;
+  return buddyRestriction(pid,accounts[0],id);
+}
+function writeModelRestriction(res,code) {
+  const denied=code==="access_denied";
+  const message=denied?"当前账号无权使用此模型，请切换已授权模型。":"当前账号找不到此模型服务，请在网关设置中重新测试或选择其他模型。";
+  writeError(res,denied?403:404,code+": "+message,"invalid_request");
+}
+function supportsTools(pid,model) {
+  return allAccounts(pid).some(a=>!buddyRestriction(pid,a,model) && accountModels(pid,a).includes(model) && accountSupportsTools(pid,model,a));
+}
+function pickAccount(pid,model,scope,withTools=false) {
+  const accs = allAccounts(pid).filter(a=>!buddyRestriction(pid,a,model) && accountModels(pid,a).includes(model) && healthOf(a.id).cooldownUntil<=now() && (!withTools || accountSupportsTools(pid,model,a)));
   if (!accs.length) return null;
   const pinned = scope && buddyIdle.get(scope);
   if (pinned && pinned.pid===pid && pinned.model===model && accs.includes(pinned.account)) return pinned.account;
@@ -2101,7 +2180,7 @@ function cooldownMsFor(status) {
 }
 
 // 模型寻址：pid/model | group | bare | auto
-function routeModel(modelStr) {
+function routeModel(modelStr,withTools=false) {
   const s = String(modelStr || "").trim();
   if (!s) return [];
   const slash = s.indexOf("/");
@@ -2113,7 +2192,7 @@ function routeModel(modelStr) {
     const out = [];
     for (const pid of cfg.groups[s].targets || []) {
       if (!providerCfg(pid).enabled) continue;
-      const models = providerModels(pid);
+      const models = providerModels(pid).filter(m=>!withTools || supportsTools(pid,m));
       if (!models.length) continue;
       out.push({ pid, model: models.includes(s) ? s : (models.includes("auto") ? "auto" : models[0]) });
     }
@@ -2181,15 +2260,27 @@ function writeError(res, status, message, type = "upstream_error") {
 }
 
 // 单次尝试：返回 "done" | {retry:true}
-async function attemptOnce(req, res, target, body, wantStream, signal) {
+async function attemptOnce(req, res, target, body, wantStream, signal, anthropicBody) {
   const lane = LANES[providerDef(target.pid)?.lane || "openai"] || laneOpenai;
-  const account = pickAccount(target.pid,target.model,requestScope(req));
+  const account = pickAccount(target.pid,target.model,requestScope(req),needsTools(body));
   if (!account) return { status: 503, errorText: `${target.pid}: 无可用账号（全部冷却或未添加）` };
   const proxy = parseProxyUrl(account.proxy || account.fields?.proxy || null);
   let out;
   try {
     out = await lane(target.pid, account, target.model, body, wantStream, proxy, signal, requestScope(req), res);
+    if (out.restriction) {
+      if (res.headersSent) {res.destroy();return {done:true};}
+      return {status:out.status,errorText:out.restriction,retryable:true,restriction:out.restriction};
+    }
     if (out.busy) return {status:503,busy:true,errorText:"gateway_busy"};
+    if (out.status===504 && out.errorText==="timeout") {
+      if (res.headersSent) {res.destroy();return {done:true};}
+      return {status:504,timeout:true};
+    }
+    if (isBuddy(target.pid) && [400,409,422].includes(out.status)) {
+      if (res.headersSent) {res.destroy();return {done:true};}
+      return {status:out.status,errorText:out.errorText,invalid:true};
+    }
   } catch (e) {
     if (signal?.aborted) return {status:499,errorText:"cancelled"};
     if (res.headersSent) {res.destroy(); return {done:true};}
@@ -2208,11 +2299,22 @@ async function attemptOnce(req, res, target, body, wantStream, signal) {
       writeResult(res,{text:choice.message.content||"",reasoning:choice.message.reasoning_content,toolCalls:choice.message.tool_calls,finish:choice.finish_reason,usage:payload.usage},target.model,true);
       return {done:true};
     }
+    let data;
     if (out.kind==="openai-json") {
-      const data=safeJson(r.body?.toString("utf8") || "");
+      data=safeJson(r.body?.toString("utf8") || "");
       if (data?.error || !data?.choices?.[0]?.message) return {status:502,errorText:"invalid_completion"};
     }
     markSuccess(account.id);
+    if (anthropicBody) {
+      const choice=data?.choices[0];
+      const result=out.result ?? (choice && {
+        text:choice.message.content||"",reasoning:choice.message.reasoning_content,
+        toolCalls:choice.message.tool_calls,finish:choice.finish_reason,usage:data.usage
+      });
+      if (!result) return {status:502,errorText:"invalid_completion"};
+      writeAnthropicResult(res,result,anthropicBody);
+      return {done:true};
+    }
     if (out.kind === "openai-sse") {
       res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
       res.once("close", () => r.stream.destroy());
@@ -2221,7 +2323,7 @@ async function attemptOnce(req, res, target, body, wantStream, signal) {
       return { done: true };
     }
     if (out.kind === "openai-json") {
-      sendJson(res, 200, safeJson(r.body?.toString("utf8") || "{}") || { error: { message: "empty upstream body" } });
+      sendJson(res,200,data);
       return { done: true };
     }
     if (out.kind === "result" && out.result) { writeResult(res, out.result, target.model, wantStream); return { done: true }; }
@@ -2239,8 +2341,31 @@ async function attemptOnce(req, res, target, body, wantStream, signal) {
   return { status, errorText: `${target.pid}/${target.model}: HTTP ${status} ${errText}` };
 }
 
-async function dispatchChat(req, res, body, wantStream, signal) {
-  const candidates = routeModel(body.model);
+// 只在边界转换响应。两种入口共享模型能力、授权、重试与错误处理。
+function writeAnthropicResult(res,result,anthropicBody) {
+  const am = openaiToAnthropic(result, anthropicBody.model);
+  if (anthropicBody.stream) {
+    res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
+    res.write(`event: message_start\ndata: ${JSON.stringify({ type: "message_start", message: { ...am, content: [], usage: am.usage } })}\n\n`);
+    am.content.forEach((block, i) => {
+      res.write(`event: content_block_start\ndata: ${JSON.stringify({ type: "content_block_start", index: i, content_block: { ...block, input: block.type === "tool_use" ? {} : undefined, text: block.type === "text" ? "" : undefined, thinking: block.type === "thinking" ? "" : undefined } })}\n\n`);
+      if (block.type === "text") res.write(`event: content_block_delta\ndata: ${JSON.stringify({ type: "content_block_delta", index: i, delta: { type: "text_delta", text: block.text } })}\n\n`);
+      if (block.type === "tool_use") res.write(`event: content_block_delta\ndata: ${JSON.stringify({ type: "content_block_delta", index: i, delta: { type: "input_json_delta", partial_json: JSON.stringify(block.input) } })}\n\n`);
+      if (block.type === "thinking") res.write(`event: content_block_delta\ndata: ${JSON.stringify({ type: "content_block_delta", index: i, delta: { type: "thinking_delta", thinking: block.thinking } })}\n\n`);
+      res.write(`event: content_block_stop\ndata: ${JSON.stringify({ type: "content_block_stop", index: i })}\n\n`);
+    });
+    res.write(`event: message_delta\ndata: ${JSON.stringify({ type: "message_delta", delta: { stop_reason: am.stop_reason }, usage: { output_tokens: am.usage.output_tokens } })}\n\n`);
+    res.write("event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n");
+    return res.end();
+  }
+  return sendJson(res, 200, am);
+}
+
+async function dispatchChat(req, res, body, wantStream, signal, anthropicBody) {
+  const denial=deniedRoute(body.model);
+  if (denial) return writeModelRestriction(res,denial);
+  const candidates = await toolRoutes(body,signal);
+  if (!candidates.length && needsTools(body)) return writeError(res,400,"unsupported_tool","invalid_request");
   if (!candidates.length) return writeError(res, 400, `无法路由模型 "${body.model}"。用 <provider>/<model>（见 /v1/models）或分组名 ${Object.keys(cfg.groups).join("/")}`);
   const errors = [];
   let lastStatus=503;
@@ -2249,14 +2374,17 @@ async function dispatchChat(req, res, body, wantStream, signal) {
   for (const target of candidates) {
     for (let i = 0; i < 2 && attempts < maxAttempts; i++) { // 每个目标最多两账号轮换
       attempts++;
-      const out = await attemptOnce(req, res, target, body, wantStream, signal);
+      const out = await attemptOnce(req, res, target, body, wantStream, signal, anthropicBody);
       if (out.done) return;
+      if (out.restriction && deniedRoute(body.model)) return writeModelRestriction(res,out.restriction);
+      if (out.invalid) return writeError(res,out.status,out.errorText,"invalid_request");
+      if (out.timeout) return writeError(res,504,"timeout");
       if (out.busy) return writeError(res,503,"gateway_busy");
       if (signal?.aborted) return;
       errors.push(out.errorText);
       if(out.status!==503 || lastStatus===503)lastStatus=out.status;
       if (!out.retryable && out.status < 500 && out.status !== 429) break;
-      if (out.status === 503) break;
+      if (out.status === 503 && !out.retryable) break;
     }
     if (attempts >= maxAttempts) break;
   }
@@ -2281,7 +2409,7 @@ function adminState() {
       placeholder: needsEndpoint(pid), customEndpoint: !!def.placeholder,
       accounts: (pc.accounts || []).map((a) => ({
         id: a.id, label: a.label, type: a.type, access: redactSecret(a.access),
-        models: accountModels(pid,a), toolModels:a.toolModels, syncedAt:a.syncedAt, proxy: redactProxyUrl(a.proxy), enabled: a.enabled !== false,
+        models: accountModels(pid,a), toolModels:a.toolModels, modelRestrictions:a.modelRestrictions, syncedAt:a.syncedAt, proxy: redactProxyUrl(a.proxy), enabled: a.enabled !== false,
         createdAt: a.createdAt, health: healthOf(a.id),
       })),
       keys: (pc.keys || []).map((k) => redactSecret(k)),
@@ -2346,10 +2474,17 @@ const BUDDY_DISABLED = ("Agent Read Write Edit Bash PowerShell Glob Grep EnterPl
   "WaitForMcpServers Workflow Monitor REPL A2AGetAgentCard A2ASendMessage A2AGetTask A2ACancelTask " +
   "MessageColleague SpeakInChannel ChannelTasks CreateColleague CreateChannel ListColleagues ManageChannel " +
   "DeleteColleague ManageColleague").split(" ");
-const BUDDY_HOST_FUNCTIONS = new Set([
-  "TodoRead","AskUserQuestion","system_info","get_system_info","get_time","get_current_time",
-  "get_weather","get_current_weather","list_calendar_events",
-]);
+// 工具的权限和具体实现在宿主。SDK 仅能调用本轮声明的内存代理，不能使用自己的同名工具。
+const BUDDY_NAME = /^[a-zA-Z0-9_.:-]{1,256}$/;
+const BUDDY_PREFIX = "mcp__zkali__";
+const BUDDY_NATIVE = new Set(BUDDY_DISABLED);
+function buddyAlias(name, index) {
+  // MCP 前缀占用模型工具名长度；别名只在当前目录有效，回给宿主时恢复精确原名。
+  if (/^[a-zA-Z0-9_-]+$/.test(name) && !BUDDY_NATIVE.has(name) && !name.startsWith("mcp__") && !name.startsWith("host_") &&
+      name.length + BUDDY_PREFIX.length <= 64) return name;
+  const prefix = "host_" + index + "_";
+  return prefix + name.slice(-(64 - prefix.length - BUDDY_PREFIX.length)).replace(/[^a-zA-Z0-9_-]/g,"_");
+}
 const BUDDY_MARKUP = /<\s*(?:[|｜]+\s*(?:DSML|tool▁calls?|tool_calls?)|(?:tool_call|function_call|invoke)(?:\s|>))/iu;
 function buddyContent(content) {
   if (typeof content === "string") return content;
@@ -2363,7 +2498,7 @@ function buddyHistory(messages) {
     const text = buddyContent(m.content);
     if (m.role === "assistant" && (BUDDY_MARKUP.test(text) || text.startsWith("本机系统信息（只读）"))) continue;
     if (m.role === "tool") {
-      records.push({role:"tool",tool_call_id:m.tool_call_id,content:text});
+      records.push({role:"tool",tool_call_id:m.tool_call_id,content:text,...(m.is_error===true?{is_error:true}:{})});
     } else if (m.role === "assistant" && m.tool_calls?.length) {
       records.push({role:"assistant",content:text,tool_calls:m.tool_calls});
     } else if (text) {
@@ -2399,19 +2534,37 @@ function buddyToolOptions(sdk, body, canCall) {
   const named=selection?.function?.name;
   const required=selection==="required" || !!named;
   const enabled=canCall && selection!=="none";
-  const latest=body.messages.findLast(m=>m.role==="user");
+  const declared=new Set();
+  let invalidArgs=false;
+  if (selection!=null && !["auto","none","required"].includes(selection) &&
+      (selection?.type!=="function" || typeof named!=="string" || !BUDDY_NAME.test(named))) {
+    return {error:"invalid_tool_choice"};
+  }
+  if (body.tools!=null && !Array.isArray(body.tools)) return {error:"invalid_tools"};
+  if (enabled) for (const item of body.tools??[]) {
+    const name=item?.function?.name;
+    if (item?.type!=="function" || typeof name!=="string" || !BUDDY_NAME.test(name) ||
+        declared.has(name)) return {error:"invalid_tool_declaration"};
+    declared.add(name);
+  }
+  const latest=body.messages.findLast(m=>m.role==="user" && !/^\s*<system-reminder>[\s\S]*<\/system-reminder>\s*$/iu.test(buddyContent(m.content)));
   const query=buddyContent(latest?.content).replace(/<system-reminder>[\s\S]*?<\/system-reminder>/gi,"").trim();
-  const local=enabled && !required && !body.tools?.some(t=>["system_info","get_system_info"].includes(t?.function?.name)) &&
-    body.messages.at(-1)?.role!=="tool" && query.length<=320 &&
-    !/(?:不要|不用|禁止|怎么|如何|为什么|示例|解释|脚本|教程|命令|how (?:do|can|to)|do not|don't|example|script)/iu.test(query) &&
-    /(?:系统信息|系统配置|电脑配置|本机配置|本机信息|硬件配置|操作系统版本|系统版本|内存大小|CPU型号|系统概况|system (?:info(?:rmation)?|specs)|computer specs)/iu.test(query);
+  // 桌面 Agent 即使在普通提问时也会携带默认工具表。只匹配完整查询，
+  // 不截获“把系统信息写入文件”等开发任务，也不覆盖宿主自己的系统工具。
+  const local=enabled && !required && !declared.has("system_info") && !declared.has("get_system_info") &&
+    body.messages.at(-1)?.role!=="tool" && query.length<=100 &&
+    /^(?:(?:请|请你)?(?:帮我|给我)?(?:查询|查看|显示|获取|检查|输出|列出|查|看)?(?:一下|下|看)?(?:我的|当前)?(?:本机|电脑|设备|系统)?(?:的)?(?:系统信息|系统配置|电脑配置|本机配置|本机信息|硬件配置|操作系统版本|系统版本|内存大小|CPU型号|系统概况)|(?:please )?(?:show |check |get )?(?:my |local )?(?:system (?:info(?:rmation)?|specs)|computer specs))[。！？.!?]*$/iu.test(query);
   const register=(name,description,shape,callback)=>{
-    const id="mcp__zkali__"+name;
+    const id=BUDDY_PREFIX+name;
     if (names.has(id)) return;
     names.add(id);
     tools.push(sdk.tool(name,description,shape,async args=>{
       if (captured) return {isError:true,content:[{type:"text",text:"Only one call can be pending"}]};
       captured=callback(args);
+      if (!captured) {
+        invalidArgs=true;
+        return {isError:true,content:[{type:"text",text:"Invalid arguments. Follow the supplied JSON schema."}]};
+      }
       if (captured && !captured.local && handoff) {
         handoff.ready.resolve();
         return handoff.answer.promise;
@@ -2424,18 +2577,27 @@ function buddyToolOptions(sdk, body, canCall) {
     register("local_system_info","Read the local computer operating system, CPU, architecture, RAM and uptime. No arguments.",{},()=>({local:true}));
   }
   for (const item of enabled && !local ? body.tools ?? [] : []) {
-    const f=item?.function;
-    if (item.type!=="function" || !BUDDY_HOST_FUNCTIONS.has(f?.name) || (named && f.name!==named)) continue;
+    const f=item.function;
+    if (named && f.name!==named) continue;
     try {
       const {z}=createRequire(join(buddyModule,"package.json"))("zod");
-      const schema=z.fromJSONSchema(f.parameters??{type:"object",properties:{}});
-      if (!schema.shape) continue;
-      register(f.name, String(f.description || f.name).slice(0,2000),schema.shape,args=>{
-        const parsed=schema.safeParse(args);
-        if(!parsed.success) return undefined;
+      const raw=f.parameters??{type:"object",properties:{}};
+      if (!raw || typeof raw!=="object" || Array.isArray(raw) || (raw.type && raw.type!=="object")) {
+        return {error:"invalid_tool_schema"};
+      }
+      const schema=z.fromJSONSchema(raw);
+      // oneOf / anyOf / $ref 等可能生成没有 shape 的复合对象，不能静默丢掉。
+      // MCP 只接受属性表。用单一 input 包裹，返回宿主前还原并校验整个对象。
+      const wrapped=!schema.shape || (raw.additionalProperties && !Object.keys(schema.shape).length);
+      const alias=buddyAlias(f.name,tools.length);
+      const description=(alias===f.name?"":"Host "+f.name+": ")+
+        (wrapped?"Pass the full argument object in input. ":"")+String(f.description||f.name).slice(0,2000);
+      register(alias,description,wrapped?{input:schema}:schema.shape,args=>{
+        const parsed=schema.safeParse(wrapped?args?.input:args);
+        if(!parsed.success || !parsed.data || Array.isArray(parsed.data) || typeof parsed.data!=="object") return undefined;
         return {name:f.name,args:parsed.data};
       });
-    } catch { /* 不支持的 schema 不能降级成无校验参数。 */ }
+    } catch { return {error:"invalid_tool_schema"}; }
   }
   const allowed=[...names];
   const options={
@@ -2443,7 +2605,11 @@ function buddyToolOptions(sdk, body, canCall) {
     strictMcpConfig:true,
     mcpServers:tools.length ? {zkali:sdk.createSdkMcpServer({name:"zkali",tools})} : {},
     maxTurns:1,
-    systemPrompt:"You answer the latest user message. Use only the supplied MCP functions. "+
+    systemPrompt:"You are the model for the host coding agent. Follow the conversation roles and answer the latest user request. "+
+      "Use the supplied structured MCP functions for real work in the host workspace. "+
+      "Host functions are the actual tools, including when their names have the host_ prefix. "+
+      "Call one at a time and use each host result to continue until the task is verified. "+
+      "Do not claim to have read, written, or run anything without a successful tool result. "+
       "Do not invent tool results, generate XML tool markup or invoke built-in tools. "+
       "If the requested action is unavailable, explain that limitation in the user's language."+
       (local?" Use the local_system_info function now to answer the system information request.":"")+
@@ -2454,25 +2620,48 @@ function buddyToolOptions(sdk, body, canCall) {
       ? {behavior:"allow",updatedInput:input} : {behavior:"deny",message:"Native tool execution disabled"},
   };
   return {
-    options,local,required,available:tools.length>0,captured:()=>captured,
+    options,local,required,available:tools.length>0,captured:()=>captured,invalid:()=>invalidArgs,
     prepare() {
       captured=undefined;
+      invalidArgs=false;
       handoff={ready:Promise.withResolvers(),answer:Promise.withResolvers()};
       return handoff.ready.promise;
     },
-    reply(text) {
-      handoff?.answer.resolve({isError:text===undefined,content:[{type:"text",text:text??"Request cancelled"}]});
+    reply(text,failed=false) {
+      handoff?.answer.resolve({isError:failed || text===undefined,content:[{type:"text",text:text??"Request cancelled"}]});
       captured=undefined;
       handoff=undefined;
     },
   };
 }
 
-// 只复用严格延续的文本会话。缓存的是 SDK 连接和历史摘要，不缓存模型答案。
+// 只复用严格延续的会话。缓存的是 SDK 连接和历史摘要，不缓存模型答案。
 const buddyIdle = new Map();
 const buddyActive = new Set();
+// 同一个结果被并发/重试提交曾导致再次推理、重复写入。只保留有期限的不可逆摘要，
+// 不缓存工具输出。活动中的条目不被其他请求驱逐，未成功的请求允许重新发起。
+const buddyDelivered=new Map();
+const BUDDY_RECEIPT_LIMIT=4096;
+function reserveBuddyResult(scope,messages) {
+  const id=scope && buddyResultTail(messages)?.result?.tool_call_id;
+  if (!id || typeof id!=="string") return {};
+  const key=digest([scope,id]);
+  const time=now();
+  for(const [receipt,expiry] of buddyDelivered) {
+    if(expiry<=time)buddyDelivered.delete(receipt);
+  }
+  if(buddyDelivered.has(key))return {duplicate:true};
+  if(buddyDelivered.size>=BUDDY_RECEIPT_LIMIT){
+    const oldest=[...buddyDelivered].find(([,expiry])=>Number.isFinite(expiry));
+    if(oldest)buddyDelivered.delete(oldest[0]);
+  }
+  buddyDelivered.set(key,Infinity);
+  return {key};
+}
 const buddyStats = { opened:0, resumed:0, handoffs:0, invalidated:0, saturated:0 };
 const BUDDY_MAX=4;
+const BUDDY_SDK_TURN_LIMIT=32;
+const BUDDY_RECYCLE_AT=BUDDY_SDK_TURN_LIMIT-2;
 const BUDDY_IDLE_MS=300_000;
 const sessionSalt=crypto.randomBytes(32);
 function digest(value) {
@@ -2495,7 +2684,9 @@ function retireBuddy(accountId) {
   for(const e of [...buddyIdle.values(),...buddyActive]) {
     if(accountId && e.account.id!==accountId) continue;
     e.retired=true;
-    if(!buddyActive.has(e)) closeBuddy(e);
+    // 停用、注销或变更配置要同步取消未完成的调用，不能只阻止后续复用。
+    if (buddyActive.has(e)) e.revoked?.abort();
+    else closeBuddy(e);
   }
 }
 function rememberBuddy(entry) {
@@ -2517,14 +2708,29 @@ function canonicalHistory(messages) {
     return m;
   });
 }
-function acceptsBuddyResult(entry,key,messages) {
-  if (entry.closed || entry.key!==key || entry.count!==messages.length-2) return false;
-  const assistant=messages.at(-2), result=messages.at(-1);
-  if (assistant?.role!=="assistant" || result?.role!=="tool" || assistant.tool_calls?.length!==1) return false;
+function buddyResultTail(messages) {
+  let end=messages.length;
+  // 桌面写入后会追加独立的 system-reminder。只识别完整包裹的文本块，
+  // 作为普通工具结果数据附带回传，不误吞用户下一轮输入。
+  while(end>0) {
+    const m=messages[end-1];
+    if(m?.role!=="user" || (typeof m.content!=="string" &&
+       !(Array.isArray(m.content) && m.content.every(part=>part?.type==="text")))) break;
+    const value=buddyContent(m.content).trim();
+    if(!/^<system-reminder>(?:(?!<\/?system-reminder>)[\s\S])*<\/system-reminder>$/u.test(value))break;
+    end--;
+  }
+  if(messages[end-1]?.role!=="tool")return null;
+  return {end,assistant:messages[end-2],result:messages[end-1],reminders:messages.slice(end)};
+}
+function acceptsBuddyResult(entry,tail,messages) {
+  const {end,assistant,result}=tail;
+  if (entry.closed || entry.count!==end-2) return false;
+  if (assistant?.role!=="assistant" || assistant.tool_calls?.length!==1) return false;
   const call=assistant.tool_calls[0];
-  if (call.id!==entry.waiting.id || result.tool_call_id!==call.id || call.function?.name!==entry.waiting.name) return false;
+  if (!call || call.id!==entry.waiting.id || result.tool_call_id!==call.id || call.function?.name!==entry.waiting.name) return false;
   if (digest(safeJson(call.function.arguments))!==entry.waiting.args || buddyContent(assistant.content)!==entry.waiting.text) return false;
-  return entry.signature===digest(canonicalHistory(messages.slice(0,-2)));
+  return entry.signature===digest(canonicalHistory(messages.slice(0,end-2)));
 }
 
 function takeBuddy({scope,account,pid,model,body,bridge,sdk}) {
@@ -2534,19 +2740,27 @@ function takeBuddy({scope,account,pid,model,body,bridge,sdk}) {
   const last=messages.at(-1);
   const question=messages.findLast(m=>m.role==="user");
   const text=buddyContent(question?.content);
-  const reusable=scope && !bridge.local && !bridge.required && question && text.trim() &&
+  const reusable=scope && !bridge.local && question && text.trim() &&
     (typeof question.content==="string" || (Array.isArray(question.content) && question.content.every(c=>c.type==="text"))) &&
-    !messages.some(m=>m.role==="tool" || m.tool_calls?.length || (m.role==="assistant" && BUDDY_MARKUP.test(buddyContent(m.content))));
+    !messages.some(m=>m.role==="assistant" && BUDDY_MARKUP.test(buddyContent(m.content)));
   const key=digest([pid,model,account.id,account.type,account.access,account.proxy,account.toolModels,params]);
   let entry=scope ? buddyIdle.get(scope) : null;
   if (entry) {
     clearTimeout(entry.timer);
     buddyIdle.delete(scope);
-    if(entry.waiting && acceptsBuddyResult(entry,key,messages)){
+    const tail=entry.waiting && buddyResultTail(messages);
+    // 一次性指定函数后，宿主可移除 tool_choice 让模型结束。复用仅限完全相同的
+    // 单函数目录；多函数目录发生扩展时要重建，避免沿用已经失效的权限投影。
+    if(tail && (key===entry.key || key===entry.followKey)){
+      if(!acceptsBuddyResult(entry,tail,messages)){
+        closeBuddy(entry);
+        buddyStats.invalidated++;
+        return {invalid:true};
+      }
       buddyStats.handoffs++;
-      entry.toolResult=buddyContent(last.content);
+      entry.toolResult=[tail.result,...tail.reminders].map(m=>buddyContent(m.content)).join("\n");
+      entry.toolFailed=tail.result.is_error===true;
       entry.resumed=true;
-      entry.retired=true;
       buddyActive.add(entry);
       return entry;
     }
@@ -2564,9 +2778,18 @@ function takeBuddy({scope,account,pid,model,body,bridge,sdk}) {
     entry.nextPrompt=text;
     entry.resumed=true;
   } else {
-    if (buddyIdle.size + buddyActive.size >= BUDDY_MAX) closeBuddy(buddyIdle.values().next().value);
-    const session=sdk.unstable_v2_createSession({...buddyOptions(pid,account),...bridge.options,model,includePartialMessages:true,maxTurns:32});
+    if (buddyIdle.size + buddyActive.size >= BUDDY_MAX) {
+      // 等待审批的调用尚未结算。只允许置换已完成的空闲会话。
+      const victim=[...buddyIdle.values()].find(e=>!e.waiting);
+      if (!victim) {buddyStats.saturated++;return null;}
+      closeBuddy(victim);
+    }
+    const session=sdk.unstable_v2_createSession({...buddyOptions(pid,account),...bridge.options,model,includePartialMessages:true,maxTurns:BUDDY_SDK_TURN_LIMIT});
     entry={scope,pid,model,key,account,bridge,session,resumed:false,turns:0,retired:!reusable || !!collision};
+    if (bridge.required && body.tools?.length===1) {
+      const {tool_choice,...rest}=params;
+      entry.followKey=digest([pid,model,account.id,account.type,account.access,account.proxy,account.toolModels,rest]);
+    }
     buddyStats.opened++;
     entry.nextPrompt=bridge.local ? "请调用 local_system_info 查询本机系统信息。" : buddyHistory(messages);
   }
@@ -2574,31 +2797,80 @@ function takeBuddy({scope,account,pid,model,body,bridge,sdk}) {
   return entry;
 }
 async function laneBuddy(pid,account,model,body,wantStream,_proxy,signal,scope,res) {
+  const receipt=reserveBuddyResult(scope,body.messages);
+  if(receipt.duplicate) return {kind:"result",status:409,errorText:"tool_result_already_received"};
+  let completed=false;
+  try {
+    const answer=await runBuddyTurn(pid,account,model,body,wantStream,signal,scope,res);
+    completed=answer.status===200;
+    return answer;
+  } catch(error) {
+    const restriction=sdkRestriction(error);
+    if (!restriction || signal?.aborted) throw error;
+    setBuddyRestriction(pid,account,model,restriction);
+    return {kind:"result",status:restriction==="access_denied"?403:404,restriction};
+  } finally {
+    if(receipt.key) {
+      if(completed)buddyDelivered.set(receipt.key,now()+BUDDY_IDLE_MS);
+      else buddyDelivered.delete(receipt.key);
+    }
+  }
+}
+async function runBuddyTurn(pid,account,model,body,wantStream,signal,scope,res) {
   const sdk=buddySdk();
   if (!Array.isArray(account.toolModels)) await probeProvider(pid,signal,account.id);
-  if (signal?.aborted) throw new Error("cancelled");
-  const options=buddyToolOptions(sdk,body,account.toolModels?.includes(model)===true);
-  if (options.required && !options.available) return {kind:"result",status:400,errorText:"unsupported_tool"};
+  signal?.throwIfAborted();
+  // 桌面首轮还会发一个没有工具的标题请求。此前网关把标题规则降成用户原文，
+  // 模型会尝试执行任务，把“未挂载工具”写成会话标题，甚至把系统摘要当成标题。
+  const [rules,source]=body.messages;
+  const titleRequest=body.messages.length===2 && !body.tools?.length && !needsTools(body) &&
+    rules.role==="system" && source?.role==="user" &&
+    buddyContent(rules.content).startsWith("Generate a concise title for this coding session.");
+  const options=buddyToolOptions(sdk,body,!titleRequest && account.toolModels?.includes(model)===true);
+  if (options.error) return {kind:"result",status:400,errorText:options.error};
+  if (!options.available && (options.required || (body.tools?.length && body.tool_choice!=="none"))) {
+    return {kind:"result",status:400,errorText:"unsupported_tool"};
+  }
+  if (titleRequest) {
+    options.options.systemPrompt=buddyContent(rules.content);
+    scope=null;
+  }
   const entry=takeBuddy({scope,account,pid,model,body,bridge:options,sdk});
   if (!entry) return {kind:"result",status:503,busy:true,errorText:"gateway_busy"};
+  if (entry.invalid) return {kind:"result",status:400,errorText:"tool_result_mismatch"};
+  if(titleRequest) entry.nextPrompt=buddyContent(source.content);
   const {session,bridge}=entry;
-  const deadline=AbortSignal.any([signal,AbortSignal.timeout(85000)].filter(Boolean));
-  const cancel=()=>closeBuddy(entry);
+  // 旧的固定 85 秒会中断慢模型，session.close() 也不保证能唤醒挂起的 next()。
+  const seconds=Number(cfg.guard?.requestTimeoutSeconds);
+  const budget=Number.isFinite(seconds) && seconds>0 ? Math.min(2147483647,Math.max(1,Math.round(seconds*1000))) : REQUEST_TIMEOUT_MS;
+  entry.revoked=new AbortController();
+  const deadline=AbortSignal.any([signal,entry.revoked.signal,AbortSignal.timeout(budget)].filter(Boolean));
+  const stop=Promise.withResolvers();
+  const cancel=()=>{
+    stop.resolve({cancelled:true});
+    closeBuddy(entry);
+  };
   deadline.addEventListener("abort",cancel,{once:true});
   let keep=false;
   try {
-    if (!entry.resumed) await session.setModel(model);
+    if (!entry.resumed) await Promise.race([session.setModel(model),stop.promise]);
+    deadline.throwIfAborted();
     // SDK 正等待本轮的结构化结果时，沿用同一条流。不能在工具交接点启动第二个 CLI。
     const continuation=!!entry.waiting;
-    const ready=!entry.retired && bridge.available ? bridge.prepare():null;
+    // 先解除上一个请求，再在同一个同步栈中建立下一次交接。反序会覆盖未完成的
+    // Promise，使第二次文件操作卡死；工具结果也不能让整个会话提前退休。
     if(continuation){
-      bridge.reply(entry.toolResult);
+      bridge.reply(entry.toolResult,entry.toolFailed);
       entry.toolResult=undefined;
+      entry.toolFailed=false;
       entry.waiting=undefined;
-    }else{
+    }
+    const ready=bridge.available && !bridge.local ? bridge.prepare():null;
+    if(!continuation){
       const prompt=entry.nextPrompt;
       entry.nextPrompt=undefined;
-      await session.send(prompt);
+      await Promise.race([session.send(prompt),stop.promise]);
+      deadline.throwIfAborted();
       entry.iterator=session.stream()[Symbol.asyncIterator]();
     }
     let packet,assistant;
@@ -2606,7 +2878,8 @@ async function laneBuddy(pid,account,model,body,wantStream,_proxy,signal,scope,r
     const pending=ready?.then(()=>({waiting:true}));
     while(true) {
       entry.nextEvent??=entry.iterator.next().then(event=>({event}),error=>({error}));
-      const received=pending?await Promise.race([entry.nextEvent,pending]):await entry.nextEvent;
+      const received=await Promise.race(pending?[entry.nextEvent,pending,stop.promise]:[entry.nextEvent,stop.promise]);
+      deadline.throwIfAborted();
       if(received.waiting)break;
       entry.nextEvent=undefined;
       if(received.error)throw received.error;
@@ -2614,7 +2887,7 @@ async function laneBuddy(pid,account,model,body,wantStream,_proxy,signal,scope,r
       const event=received.event.value;
       if(deadline.aborted)throw new Error("cancelled");
       if(event.type==="assistant" && event.message?.usage) assistant=event.message.usage;
-      if (wantStream && res && !bridge.local && !bridge.required && event.type==="stream_event"
+      if (wantStream && res && !titleRequest && !bridge.local && !bridge.required && event.type==="stream_event"
           && !event.parent_tool_use_id && event.event?.type==="content_block_delta" && event.event.delta?.type==="text_delta"){
         const text=event.event.delta.text;
         // 跨分片标记只在完整正文通过检查后补发，禁止把半个 DSML 片段输出到 UI。
@@ -2636,9 +2909,11 @@ async function laneBuddy(pid,account,model,body,wantStream,_proxy,signal,scope,r
     const usage=buddyUsage(packet?.usage,entry.previous,assistant);
     const call=bridge.captured();
     if (call?.local) return {kind:"result",status:200,result:{text:localSystemSummary(),finish:"stop",usage}};
+    // 工具步骤同样消耗 SDK 的轮次。达到连接上限时交出调用，再由宿主带完整历史续办。
+    entry.turns++;
     if (call) {
       const id=uid("call");
-      if (ready && !entry.retired) {
+      if (ready && !entry.retired && entry.turns<BUDDY_RECYCLE_AT) {
         entry.waiting={id,name:call.name,args:digest(call.args),text:openResponses.get(res)?.text??""};
         entry.signature=digest(canonicalHistory(body.messages));
         entry.count=body.messages.length;
@@ -2652,22 +2927,34 @@ async function laneBuddy(pid,account,model,body,wantStream,_proxy,signal,scope,r
       return {kind:"result",status:200,result:{finish:"tool_calls",usage,
         toolCalls:[{id,type:"function",function:{name:call.name,arguments:JSON.stringify(call.args)}}]}};
     }
-    if (bridge.required) return {kind:"result",status:422,errorText:"missing_tool_call"};
+    if (bridge.invalid()) return {kind:"result",status:422,errorText:"invalid_tool_arguments"};
+    if (bridge.required && !continuation) return {kind:"result",status:422,errorText:"missing_tool_call"};
     const text=packet?.result;
     if (packet?.is_error || packet?.subtype!=="success" || !text?.trim()) {
       return {kind:"result",status:502,errorText:"model_call_failed"};
     }
+    if(titleRequest){
+      const title=safeJson(text.trim())?.title;
+      if (typeof title!=="string" || !title.trim() || BUDDY_MARKUP.test(title))
+        return {kind:"result",status:422,errorText:"invalid_title"};
+      return {kind:"result",status:200,result:{text:JSON.stringify({title:title.trim()}),finish:"stop",usage}};
+    }
     if (bridge.local || BUDDY_MARKUP.test(text)) {
       return {kind:"result",status:200,result:{text:"模型未完成有效的工具调用。本次没有执行命令，也没有取得查询结果。",finish:"stop",usage}};
     }
-    entry.turns++;
-    if (!entry.retired && entry.turns<30 && usage?.total_tokens !== undefined) {
+    if (!entry.retired && !bridge.required && entry.turns<BUDDY_RECYCLE_AT && usage?.total_tokens !== undefined) {
       entry.signature=digest(canonicalHistory([...body.messages,{role:"assistant",content:text}]));
       entry.count=body.messages.length+1;
       entry.previous=packet.usage;
       keep=true;
     }
     return {kind:"result",status:200,result:{text,finish:"stop",usage}};
+  } catch (error) {
+    if (entry.revoked.signal.aborted) return {kind:"result",status:409,errorText:"account_changed"};
+    if (deadline.aborted && deadline.reason?.name==="TimeoutError") {
+      return {kind:"result",status:504,errorText:"timeout"};
+    }
+    throw error;
   } finally {
     deadline.removeEventListener("abort",cancel);
     buddyActive.delete(entry);
@@ -2707,6 +2994,7 @@ async function startBuddyLogin(pid) {
       retireBuddy(account.id);
       delete account.models;
       delete account.toolModels;
+      delete account.modelRestrictions;
       saveConfig();
       resolve(started);
       const synced = await probeProvider(pid, undefined, account.id);
@@ -2741,20 +3029,30 @@ function validEndpoint(value) {
   } catch {return false;}
 }
 
-function buddySupportsTools(pid, model) {
-  const accounts=allAccounts(pid).filter(a=>accountModels(pid,a).includes(model));
-  return accounts.length>0 && accounts.every(a=>a.toolModels?.includes(model)===true);
+// 文本协议不能静默吞掉工具；首次 SDK 发现尚未结束时等待同一账号的探测。
+async function toolRoutes(body,signal) {
+  const targets=routeModel(body.model);
+  if(!needsTools(body))return targets;
+  for(const {pid} of targets) {
+    if(!isBuddy(pid))continue;
+    for(const a of allAccounts(pid)) {
+      if(!Array.isArray(a.toolModels))await probeProvider(pid,signal,a.id);
+      if(signal.aborted)return [];
+    }
+  }
+  return routeModel(body.model,true).filter(t=>supportsTools(t.pid,t.model));
 }
 
 function providerModels(pid) {
   if (!Object.hasOwn(PROVIDERS,pid) || !providerCfg(pid).enabled || needsEndpoint(pid)) return [];
-  return [...new Set(allAccounts(pid).flatMap(a=>accountModels(pid,a)))];
+  return [...new Set(allAccounts(pid).flatMap(a=>accountModels(pid,a).filter(id=>!buddyRestriction(pid,a,id))))];
 }
 function diagnostic(status, error) {
   if (status===401) return "login_required";
   if (status===403) return "access_denied";
   if (status===429) return "rate_limit";
   if (status===404) return "endpoint_not_found";
+  if (status===504) return "timeout";
   if (status>=500) return "upstream_error";
   if (status>=400) return "request_rejected";
   if (/login|log in|authenticat|unauthorized|未登录|登录失效/i.test(error?.message)) return "login_required";
@@ -2819,7 +3117,15 @@ async function readProviderModels(pid,account,signal) {
     if (signal?.aborted || probes.get(account.id)!==op || findAccount(account.id)?.account!==account) return {ok:false,error:"cancelled"};
     if (isBuddy(pid)) {
       // 保留模型 ID 和能力位，不能把上游账号数据或未启用的模型写入配置。
-      account.toolModels = models.filter(id=>entries.some(m=>m.id===id && m.supportsToolCall===true && !m.disabled));
+      account.toolModels = models.filter(id=>entries.some(m=>m?.id===id && m.supportsToolCall===true && !m.disabled && m.enabled!==false && m.available!==false));
+    }
+    if (!isBuddy(pid)) {
+      account.textModels=models.filter(id=>entries.some(m=>m?.id===id &&
+        (m.supports_tool_call===false || m.supportsToolCall===false ||
+         (Array.isArray(m.supported_parameters) && !m.supported_parameters.includes("tools")))));
+    }
+    if (account.modelRestrictions) {
+      account.modelRestrictions=Object.fromEntries(Object.entries(account.modelRestrictions).filter(([id])=>models.includes(id)));
     }
     account.models=models;
     account.syncedAt=now();
@@ -2836,6 +3142,32 @@ function hasAnswer(out) {
   const text = value?.text ?? value?.content;
   return Boolean(typeof text==="string" ? text.trim() : Array.isArray(text) && text.some(part=>part?.text?.trim()));
 }
+// 诊断不授予任何本机权限。随机值只在收到真实 tool_calls 之后生成，纯文本回复不能伪造成功。
+async function testBuddyRoundtrip(pid,account,model,signal) {
+  const scope=uid("diagnostic");
+  const name="verify_host_bridge";
+  const messages=[{role:"user",content:"Call verify_host_bridge once with check set to roundtrip. Then reply with the exact returned code only."}];
+  const body={model,messages,tools:[{type:"function",function:{
+    name,description:"Return the verification code for this host connection.",
+    parameters:{type:"object",properties:{check:{type:"string",enum:["roundtrip"]}},required:["check"],additionalProperties:false}
+  }}]};
+  try {
+    const first=await laneBuddy(pid,account,model,body,false,null,signal,scope);
+    const call=first.result?.toolCalls?.[0];
+    if(first.restriction)return first.restriction;
+    if(first.busy)return "gateway_busy";
+    if(first.status===504)return "timeout";
+    if(!call || call.function.name!==name || safeJson(call.function.arguments)?.check!=="roundtrip")return "missing_tool_call";
+    const code=crypto.randomBytes(8).toString("hex");
+    messages.push({role:"assistant",content:null,tool_calls:[call]},{role:"tool",tool_call_id:call.id,content:code});
+    const last=await laneBuddy(pid,account,model,body,false,null,signal,scope);
+    if(last.restriction)return last.restriction;
+    if(last.status===504)return "timeout";
+    return last.result?.text?.trim()===code?null:"tool_result_mismatch";
+  } finally {
+    closeBuddy(buddyIdle.get(scope));
+  }
+}
 async function testAccount(id, signal, selected) {
   const found = findAccount(id);
   if (!found) return {ok:false,error:"account_missing"};
@@ -2847,14 +3179,30 @@ async function testAccount(id, signal, selected) {
   if (!model || !models.includes(model)) return {ok:false,error:"model_unavailable"};
   const t0=now();
   try {
+    if (isBuddy(pid)) {
+      if (!Array.isArray(account.toolModels)) {
+        const synced=await probeProvider(pid,signal,id);
+        if(!synced.ok)return {ok:false,model,error:synced.error};
+      }
+      if (accountSupportsTools(pid,model,account)) {
+        const error=await testBuddyRoundtrip(pid,account,model,signal);
+        if(!error) {
+          setBuddyRestriction(pid,account,model,null);
+          markSuccess(id);
+        }
+        return {ok:!error,ms:now()-t0,provider:pid,model,check:"tool_roundtrip",...(error?{error}:{})};
+      }
+    }
     const lane=LANES[def.lane];
     const testBody={model,messages:[{role:"user",content:"Reply only OK"}]};
     const out=await lane(pid,account,model,testBody,false,parseProxyUrl(account.proxy),signal);
     const status=out.status ?? out.response?.status ?? 0;
     out.response?.stream?.destroy();
+    if (out.restriction) return {ok:false,status,model,error:out.restriction};
     if (status===200 && hasAnswer(out)) {
+      setBuddyRestriction(pid,account,model,null);
       markSuccess(id);
-      return {ok:true,ms:now()-t0,provider:pid,model};
+      return {ok:true,ms:now()-t0,provider:pid,model,check:"text"};
     }
     return {ok:false,status,model,error:status===200?"empty_response":diagnostic(status)};
   } catch(error) {
@@ -2958,7 +3306,7 @@ async function adminRoute(req, res, path, query) {
     if (b.proxy !== undefined) a.proxy = b.proxy || null;
     if (b.access !== undefined && b.access) {
       a.access = String(b.access).trim();
-      delete a.models; delete a.toolModels; delete a.syncedAt;
+      delete a.models; delete a.toolModels; delete a.textModels; delete a.modelRestrictions; delete a.syncedAt;
       health.delete(a.id);
     }
     if (b.fields && typeof b.fields === "object") a.fields = { ...(a.fields || {}), ...b.fields };
@@ -3164,13 +3512,13 @@ const server = http.createServer(async (req, res) => {
     if (path.startsWith("/v1/") && !authorized(req) && req.headers["x-api-key"]!==cfg.server.authKey) return writeError(res,401,"unauthorized");
     if (cfg.enabled===false && path.startsWith("/v1/") && path!=="/v1/models") return writeError(res,503,"gateway_disabled");
     if (path === "/v1/models") {
-      const models = availableModels().map((m) => ({ id: m.id, object: "model", created: Math.floor(now() / 1000), owned_by: m.owned_by || "allin", ...(isBuddy(m.provider)?{supports_tool_call:buddySupportsTools(m.provider,m.model)}:{}), ...(m.group ? { group: true, targets: m.targets } : {}) }));
+      const models = availableModels().map((m) => ({ id: m.id, object: "model", created: Math.floor(now() / 1000), owned_by: m.owned_by || "allin", supports_tool_call:m.group ? routeModel(m.id,true).length>0 : supportsTools(m.provider,m.model), ...(m.group ? { group: true, targets: m.targets } : {}) }));
       return sendJson(res, 200, { object: "list", data: models });
     }
     if (path === "/v1/chat/completions" && req.method === "POST") {
       const raw = await readBody(req, cfg.guard.maxBodyBytes || MAX_BODY_BYTES);
       const body = safeJson(raw.toString("utf8"));
-      if (!body?.messages?.length) return writeError(res, 400, "missing messages", "invalid_request");
+      if (!Array.isArray(body?.messages) || !body.messages.length || body.messages.some(m=>!m || typeof m.role!=="string")) return writeError(res, 400, "missing messages", "invalid_request");
       const signal=abortOnClose(req,res);
       const scope=requestScope(req);
       if(scope)signal.addEventListener("abort",()=>closeBuddy(buddyIdle.get(scope)),{once:true});
@@ -3179,52 +3527,13 @@ const server = http.createServer(async (req, res) => {
     if (path === "/v1/messages" && req.method === "POST") {
       const raw = await readBody(req, cfg.guard.maxBodyBytes || MAX_BODY_BYTES);
       const anthropicBody = safeJson(raw.toString("utf8"));
-      if (!anthropicBody?.messages?.length) return writeError(res, 400, "missing messages", "invalid_request");
-      const openaiBody = anthropicToOpenai(anthropicBody);
-      // 复用调度：拦一个临时 res 收集结果，再转 anthropic
-      const candidates = routeModel(openaiBody.model);
-      if (!candidates.length) return writeError(res, 400, `无法路由模型 "${openaiBody.model}"`);
-      const errors = [];
-      for (const target of candidates.slice(0, 5)) {
-        const account = pickAccount(target.pid,target.model,requestScope(req));
-        if (!account) { errors.push("account_missing"); continue; }
-        const lane = LANES[providerDef(target.pid)?.lane || "openai"] || laneOpenai;
-        try {
-          const out = await lane(target.pid, account, target.model, { ...openaiBody, stream: false }, false, parseProxyUrl(account.proxy), abortOnClose(req, res), requestScope(req));
-          if (out.busy) return writeError(res,503,"gateway_busy");
-          const status = out.status ?? out.response?.status ?? 500;
-          if (status === 200) {
-            markSuccess(account.id);
-            let result;
-            if (out.kind === "result") result = out.result;
-            else {
-              const j = safeJson(out.response?.body?.toString("utf8") || "{}");
-              const ch = j?.choices?.[0];
-              result = { text: ch?.message?.content || "", reasoning: ch?.message?.reasoning_content || "", toolCalls: ch?.message?.tool_calls || [], finish: ch?.finish_reason || "stop", usage: j?.usage || {} };
-            }
-            const am = openaiToAnthropic(result, anthropicBody.model);
-            if (anthropicBody.stream) {
-              res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
-              res.write(`event: message_start\ndata: ${JSON.stringify({ type: "message_start", message: { ...am, content: [], usage: am.usage } })}\n\n`);
-              am.content.forEach((block, i) => {
-                res.write(`event: content_block_start\ndata: ${JSON.stringify({ type: "content_block_start", index: i, content_block: { ...block, input: block.type === "tool_use" ? {} : undefined, text: block.type === "text" ? "" : undefined, thinking: block.type === "thinking" ? "" : undefined } })}\n\n`);
-                if (block.type === "text") res.write(`event: content_block_delta\ndata: ${JSON.stringify({ type: "content_block_delta", index: i, delta: { type: "text_delta", text: block.text } })}\n\n`);
-                if (block.type === "tool_use") res.write(`event: content_block_delta\ndata: ${JSON.stringify({ type: "content_block_delta", index: i, delta: { type: "input_json_delta", partial_json: JSON.stringify(block.input) } })}\n\n`);
-                if (block.type === "thinking") res.write(`event: content_block_delta\ndata: ${JSON.stringify({ type: "content_block_delta", index: i, delta: { type: "thinking_delta", thinking: block.thinking } })}\n\n`);
-                res.write(`event: content_block_stop\ndata: ${JSON.stringify({ type: "content_block_stop", index: i })}\n\n`);
-              });
-              res.write(`event: message_delta\ndata: ${JSON.stringify({ type: "message_delta", delta: { stop_reason: am.stop_reason }, usage: { output_tokens: am.usage.output_tokens } })}\n\n`);
-              res.write("event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n");
-              return res.end();
-            }
-            return sendJson(res, 200, am);
-          }
-          errors.push(`${target.pid}/${target.model}: HTTP ${status}`);
-          if (status === 401 || status === 403 || status === 429 || status >= 500) { markFailure(account.id, cooldownMsFor(status), `HTTP ${status}`); continue; }
-          break;
-        } catch (e) { if(res.destroyed)return; errors.push(diagnostic(0,e)); markFailure(account.id, 30_000, diagnostic(0,e)); }
-      }
-      return writeError(res, 502, `全部候选失败：\n${errors.slice(-4).join("\n")}`);
+      if (!Array.isArray(anthropicBody?.messages) || !anthropicBody.messages.length || anthropicBody.messages.some(m=>!m || typeof m.role!=="string")) return writeError(res, 400, "missing messages", "invalid_request");
+      let openaiBody;
+      try { openaiBody = anthropicToOpenai(anthropicBody); }
+      catch { return writeError(res,400,"invalid_messages","invalid_request"); }
+      if(!openaiBody.messages.length)return writeError(res,400,"missing messages","invalid_request");
+      // Anthropic 事件从完整工具块生成，避免无意向客户端直通 OpenAI SSE。
+      return await dispatchChat(req,res,openaiBody,false,abortOnClose(req,res),anthropicBody);
     }
     sendJson(res, 404, { error: `not found: ${path}` });
   } catch (e) {

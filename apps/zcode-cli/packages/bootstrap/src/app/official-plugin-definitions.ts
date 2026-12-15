@@ -520,7 +520,7 @@ export const OFFICIAL_PLUGIN_DEFINITIONS: readonly OfficialPluginDefinition[] = 
       "../../zkali-plugin",
       "../../../zkali-plugin",
     ],
-    version: "2.0.0",
+    version: "2.0.1",
   },
   {
     // 设计工作流（HTML 设计稿、交互原型、HTML 演示稿）。纯内容型，默认关闭；用户可启用、可停用、不可卸载。

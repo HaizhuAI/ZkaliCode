@@ -1,6 +1,6 @@
 {
   "name": "zkali",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "面向网络安全团队的 AI 智能体套件（适配 ZCode v4）：内置 12 个专项子智能体（侦察/Web/Pwn/逆向/移动/云原生/CTF/代码审计/红队/蓝队/隧道/报告）、14 个领域技能（含动态工作流编排）、12 个战术斜杠命令、「网安作战台」侧栏 UI 插件与 10 项零依赖 MCP 安全武器。",
   "description_i18n": {
     "en": "AI cybersecurity team suite built on ZCode v4: 12 specialist subagents, 14 security skills, 12 slash commands, interactive War Room UI panel, and 10 zero-dependency MCP security tools.",

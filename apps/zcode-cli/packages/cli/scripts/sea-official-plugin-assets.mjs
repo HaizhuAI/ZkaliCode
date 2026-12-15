@@ -294,7 +294,7 @@ export const officialSeaPlugins = [
   {
     // zkali 定制发行：网安团队 v2 插件（含纯静态 HTML MCP Apps 面板 ui/warroom.html 与纯 Node MCP），
     // 无外部编译产物，requiresRuntime:false。版本与 package.json / plugin.json /
-    // official-plugin-definitions.ts 同步对齐为 2.0.0。
+    // official-plugin-definitions.ts 同步对齐为 2.0.1。
     marketplace: "zcode-plugins-official",
     name: "zkali",
     packageName: "@zcode/zkali-plugin",
@@ -353,7 +353,7 @@ export const officialSeaPlugins = [
       "ui/warroom.html",
     ],
     rootPath: join("packages", "zkali-plugin"),
-    version: "2.0.0",
+    version: "2.0.1",
   },
   // superpowers 已从内置插件下线，改走 UI 推荐区按需安装；这里不再打入 SEA 资源清单。
 ];

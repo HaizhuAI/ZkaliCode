@@ -216,8 +216,8 @@ test("zkali_binary_inspect parses ELF64 & APK ZIP; zkali_secret_scan & zkali_jou
 test("zkali plugin manifests, SEA seed paths, and all 12 ZCode v4 agent profiles are valid and in sync", async () => {
   const pkg = JSON.parse(readFileSync(join(PLUGIN_ROOT, "package.json"), "utf8"));
   const manifest = JSON.parse(readFileSync(join(PLUGIN_ROOT, ".zcode-plugin", "plugin.json"), "utf8"));
-  assert.equal(pkg.version, "2.0.0");
-  assert.equal(manifest.version, "2.0.0");
+  assert.equal(pkg.version, "2.0.1");
+  assert.equal(manifest.version, "2.0.1");
   assert.equal(manifest.ui.surfaces[0].id, "warroom");
   assert.equal(manifest.ui.surfaces[0].resourceUri, "ui://zkali/warroom.html");
 
@@ -229,11 +229,14 @@ test("zkali plugin manifests, SEA seed paths, and all 12 ZCode v4 agent profiles
   );
   const zkaliDef = OFFICIAL_PLUGIN_DEFINITIONS.find((d) => d.name === "zkali");
   const zkaliSea = officialSeaPlugins.find((p) => p.name === "zkali");
-  assert.equal(zkaliDef.version, "2.0.0");
-  assert.equal(zkaliSea.version, "2.0.0");
+  assert.equal(zkaliDef.version, "2.0.1");
+  assert.equal(zkaliSea.version, "2.0.1");
   assert.deepEqual(zkaliDef.componentTypes, ["ui"]);
   assert.deepEqual(zkaliDef.requiredSeedPaths, zkaliSea.requiredSeedPaths);
-  assert.equal(zkaliDef.requiredSeedPaths.length, 52);
+  // 旧号池脚本已随 4.0.5 退役，不能再把它算成必备资源。
+  assert.equal(zkaliDef.requiredSeedPaths.length, 51);
+  assert(zkaliDef.requiredSeedPaths.includes("scripts/zkali-allin-gw.mjs"));
+  assert(!zkaliDef.requiredSeedPaths.some((name) => name.includes("opencodezen")));
   for (const rel of zkaliDef.requiredSeedPaths) {
     assert.equal(existsSync(join(PLUGIN_ROOT, rel)), true, `missing seed path: ${rel}`);
   }
