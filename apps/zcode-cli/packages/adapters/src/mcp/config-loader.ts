@@ -112,12 +112,15 @@ export function createMcpConfigurationLoader(options: McpConfigurationLoaderOpti
     }
     const pluginServers: Record<string, McpServerConfig> = {};
     const nextStablePlugins: StablePlugins = new Map();
+    // 与插件 MCP 使用同一次启用判定，绝不从同名第三方插件推导内建能力。
+    const officialRoots = new Map<string, string>();
     for (const { candidate, loaded, stable, watched } of await readEnabledPlugins(pass, {
       plugins,
       pluginStorageRoot: options.pluginStorageRoot,
       pluginRoots: options.pluginRoots,
       defaultEnabledPlugins: options.defaultEnabledPlugins,
     })) {
+      if (stable && loaded.source === "official") officialRoots.set(loaded.id, candidate.rootPath);
       if (!stable) {
         const previous = stablePlugins.get(candidate.rootPath);
         if (previous?.id === loaded.id) {
@@ -199,6 +202,7 @@ export function createMcpConfigurationLoader(options: McpConfigurationLoaderOpti
     return {
       configuration: { enabled, servers } satisfies McpConfigurationSnapshot,
       pluginServers,
+      officialRoots,
       files: pass.files,
       /** 调用方采纳本次结果后提交回退基础与稳定插件配置，并只记录新出现的加载 warn。 */
       commit() {

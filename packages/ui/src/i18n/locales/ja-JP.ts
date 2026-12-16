@@ -8714,6 +8714,8 @@ const jaJP: Record<string, string> = {
   "cuaPermission.ready.sessionValidationHint":
     "最初のセッションの開始時に、ZCode はそのセッションに対して Computer Use ツールを検証します。",
   "settings.computerUse.title": "Computer Use",
+  "settings.computerUse.freefall": "Freefall の管理と実行データ",
+  "settings.computerUse.freefall.description": "プレビュー、操作ガイド、ウィンドウ操作、プライバシー、JSONL ログ",
   "settings.computerUse.toggleLabel": "Computer Use を有効にする",
   "settings.computerUse.toggleDescription":
     "オンにすると、Computer Use（その MCP サーバーとスキル）が有効になります。",

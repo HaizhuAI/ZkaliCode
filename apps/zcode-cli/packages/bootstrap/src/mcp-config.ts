@@ -160,6 +160,9 @@ function injectCuaCredentialsIntoNodeRepl(
       [ZCODE_CUA_BROKER_SOCKET_ENV_KEY]: socketPath,
       ...(refreshMarker ? { [REFRESH_MARKER_ENV]: refreshMarker } : {}),
       ...(pluginAuthority ? { [ZCODE_CUA_PLUGIN_AUTHORITY_ENV_KEY]: pluginAuthority } : {}),
+      ...(captured.freefallDirectory
+        ? { ZKALI_FREEFALL_DIRECTORY: captured.freefallDirectory }
+        : {}),
       [ZCODE_CUA_NODE_REPL_HOST_ENV_KEY]: "1",
       [ZCODE_PLUGIN_ID_ENV_KEY]: ZCODE_CUA_OFFICIAL_PLUGIN_ID,
     },

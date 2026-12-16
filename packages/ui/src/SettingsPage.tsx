@@ -1616,6 +1616,13 @@ export function SettingsPage({
                     tray: Boolean(isWindowsDesktop || isLinuxDesktop),
                     notWindows: !isWindowsDesktop,
                     macDesktop: Boolean(isDesktop && isMacDesktop),
+                    freefall: Boolean(isWindowsDesktop) && resolveComputerUseAvailability({
+                      isDesktop: Boolean(isDesktop),
+                      isWindowsDesktop: Boolean(isWindowsDesktop),
+                      remoteSessionId: activeWorkspaceTab?.remoteSessionId,
+                      remoteTarget: activeWorkspaceTab?.remoteTarget,
+                      workspaceIdentity: activeWorkspaceIdentity,
+                    }).supported,
                     computerUse: resolveComputerUseAvailability({
                       isDesktop: Boolean(isDesktop),
                       isMacDesktop: Boolean(isMacDesktop),

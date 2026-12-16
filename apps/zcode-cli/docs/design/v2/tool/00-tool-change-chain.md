@@ -3040,3 +3040,7 @@ Activity 实时物化补充：live、严格回放与批量回放统一按 delta 
 ## ZkaliCode Windows Computer Use
 
 本地桌面标记经现有环境过滤链交给已启用 Computer Use 的 node_repl。复用现有 SDK、工具名与调用账本。执行层在 @zcode/zcode-cua 内验证会话、用户选窗和 UIA 控件，普通插件不获得新的独立工具或通用系统输入能力。详见 [窗口控制规格](../../../../../../specs/zkali-computer-use.md)。
+
+## Freefall 协议适配
+
+Windows 本机 Computer Use 使用同一调用账本与选窗授权。SDK 在现有 bridge 上增加 freefall_observe 和 freefall_command，两者仅处理控件子集。独立运行策略适用于常规 SDK 及协议命令，详见 [适配规格](../../../../../../specs/zkali-freefall.md)。

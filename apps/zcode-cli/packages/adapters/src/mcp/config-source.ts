@@ -27,6 +27,7 @@ export interface McpConfigurationSourceOptions extends McpConfigurationLoaderOpt
     servers: Record<string, McpServerConfig>,
     pluginServers: Record<string, McpServerConfig>,
     enabled: boolean,
+    officialRoots: ReadonlyMap<string, string>,
   ): McpConfigurationSnapshot;
 }
 
@@ -112,7 +113,12 @@ function createConfigView(
   const snapshot = () => {
     const loaded = entry.current();
     return prepare
-      ? prepare(loaded.configuration.servers, loaded.pluginServers, loaded.configuration.enabled)
+      ? prepare(
+          loaded.configuration.servers,
+          loaded.pluginServers,
+          loaded.configuration.enabled,
+          loaded.officialRoots,
+        )
       : loaded.configuration;
   };
   let current = snapshot();

@@ -8644,6 +8644,8 @@ const zhCN: Record<string, string> = {
   "cuaPermission.ready.sessionValidationHint":
     "首个会话启动时，zkali 会针对该会话精确验证电脑控制工具。",
   "settings.computerUse.title": "电脑控制",
+  "settings.computerUse.freefall": "Freefall 管理与运行数据",
+  "settings.computerUse.freefall.description": "预演、操作引导、窗口操作、隐私与 JSONL 日志",
   "settings.computerUse.toggleLabel": "启用电脑控制",
   "settings.computerUse.toggleDescription": "开启后将启用电脑控制及其 MCP 与技能。",
   "settings.computerUse.composerEntry.label": "在输入框显示电脑操作按钮",

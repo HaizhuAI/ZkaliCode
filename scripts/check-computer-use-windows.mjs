@@ -1,6 +1,9 @@
 // Run explicitly on an interactive Windows desktop. The fixture can only approve
 // its own unique, disposable window in this test process's child picker.
-import { resolve } from "node:path";
+import { resolve, join } from "node:path";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { freefallAdmin } from "../packages/zcode-cua/src/freefall-store.js";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { spawn } from "node:child_process";
@@ -53,7 +56,14 @@ const context = {
   runtimeScope: "main",
   clientMode: "desktop-continuous",
 };
-const runtime = createComputerUseRuntime({ brokerSocketPath: ZKALI_WINDOWS_UIA });
+const freefallDirectory = await mkdtemp(join(tmpdir(), "zkali-freefall-"));
+const admin = freefallAdmin(freefallDirectory);
+const save = async (patch) =>
+  admin.updateFreefall({ ...(await admin.getFreefall()).policy, ...patch });
+const runtime = createComputerUseRuntime({
+  brokerSocketPath: ZKALI_WINDOWS_UIA,
+  freefallDirectory,
+});
 const run = (toolName, args = {}, signal) =>
   runtime.execute({ toolName, arguments: args, context, signal });
 const globals = { [Symbol.for("zcode.node-repl.computer-use-bridge")]: { call: run } };
@@ -118,6 +128,63 @@ try {
   const lines = createInterface({ input: target.stdout });
   assert.equal((await once(lines, "line"))[0], "ready");
   await setupComputerUseRuntime({ globals });
+  if (process.argv.includes("--freefall")) {
+    const cua = globals.agent.computerUse;
+    const ff = cua.freefall;
+    const send = async (ax, el, line, mode) =>
+      ff.command({
+        cmds: [
+          {
+            cmd_id: randomUUID(),
+            line,
+            mode,
+            frame_seq: ax.frame_seq,
+            element: { table: ax.table, n: el.n },
+          },
+        ],
+      });
+    const edit = (ax) => ax.elements.find((e) => e.role === "Edit");
+    for (const mode of ["dry-run", "guide", "background"]) {
+      await save({ mode, recording: true, screenshots: mode === "background" });
+      await delay(550);
+      const [ax] = await Promise.all([
+        ff.observe(),
+        pick(mode === "background" ? "edit" : "readonly"),
+      ]);
+      const el = edit(ax);
+      assert.ok(el);
+      const receipt = await send(ax, el, "type #" + el.n + ' "验收 Freefall"', mode);
+      assert.equal(receipt.action_sent, mode === "background");
+      const next = await ff.observe();
+      assert.equal(edit(next).value, mode === "background" ? "验收 Freefall" : "");
+      await assert.rejects(send(ax, el, "focus #" + el.n, mode));
+      if (mode === "background") {
+        const submit = next.elements.find((e) => e.title === "QA Submit");
+        await assert.rejects(send(next, submit, "press #" + submit.n, mode));
+        const btn = (await ff.observe()).elements.find((e) => e.title === "QA Toggle");
+        const latest = await ff.observe();
+        assert.ok((await send(latest, btn, "click #" + btn.n, mode)).action_sent);
+        await delay(300);
+        const protectedTable = await ff.observe();
+        assert.ok(!protectedTable.elements.some((e) => e.value === "QA-hidden-123"));
+        // 还原临时密码框，否则后续独立宿主用例应当因保护控件禁止截屏。
+        const restore = protectedTable.elements.find((e) => e.title === "QA Toggle");
+        assert.ok((await send(protectedTable, restore, "click #" + restore.n, mode)).action_sent);
+        await delay(300);
+      }
+      await save({ paused: true });
+      await delay(800);
+      await assert.rejects(ff.observe());
+      await save({ paused: false });
+      console.log("PASS Freefall", mode, "readback, stale table and pause");
+    }
+    const snap = await admin.getFreefall();
+    assert.ok(snap.events.some((e) => e.outcome === "blocked"));
+    assert.doesNotMatch(JSON.stringify(snap), /验收|QA Submit|powershell|QA-hidden/);
+    await admin.clearFreefall(snap.events[0].id);
+    assert.equal((await admin.getFreefall()).events.length, 0);
+    await save({ mode: "native", recording: false });
+  }
   if (!process.argv.includes("--mcp-only")) {
     const cua = globals.agent.computerUse;
     const [denied] = await Promise.all([run("list_apps"), pick("deny")]);
@@ -212,9 +279,18 @@ try {
   );
   const transport = new StdioClientTransport({
     command: process.execPath,
-    args: [resolve(root, "node-repl-host/dist/mcp/server.js")],
+    args: [
+      ...(process.env.ZKALI_TEST_CLI
+        ? [resolve(process.env.ZKALI_TEST_CLI), "__zcode-plugin-host"]
+        : []),
+      resolve(root, "node-repl-host/dist/mcp/server.js"),
+    ],
     env: {
       ...process.env,
+      ZKALI_FREEFALL_DIRECTORY: freefallDirectory,
+      ZCODE_HOME: join(freefallDirectory, "test-profile"),
+      ZCODE_CUA_PLUGIN_AUTHORITY: randomUUID().replaceAll("-", ""),
+      ZCODE_PLUGIN_ID: "computer-use@zcode-plugins-official",
       ZCODE_CUA_PLUGIN_ROOT: resolve(root, "zcode-cua-plugin"),
       ZCODE_CUA_NODE_REPL_HOST: "1",
       ZCODE_CUA_PERMISSION_BROKER_SOCKET: ZKALI_WINDOWS_UIA,
@@ -250,6 +326,29 @@ try {
       );
     const denied = await call("await cua.listApps()", "subagent");
     assert.ok(denied.isError);
+    if (process.argv.includes("--freefall")) {
+      await save({ mode: "dry-run", recording: true });
+      const [trial] = await Promise.all([
+        call(
+          [
+            "const ff=cua.freefall; const ax=await ff.observe({emit:false});",
+            "const el=ax.elements.find(e=>e.role==='Edit');",
+            "const preview=await ff.command({cmds:[{cmd_id:'trial',line:'focus #'+el.n,frame_seq:ax.frame_seq,element:{n:el.n,table:ax.table}}]});",
+            "if(preview.action_sent!==false||process.env.ZKALI_FREEFALL_DIRECTORY)throw Error('expected preview and private path');",
+            "await cua.stop()",
+          ].join("\n"),
+        ),
+        pick("readonly", transport.pid),
+      ]);
+      assert.ok(!trial.isError, trial.content?.[0]?.text?.slice(0, 240));
+      const persisted = await admin.getFreefall();
+      assert.ok(persisted.events.some((e) => e.action === "focus" && e.outcome === "preview"));
+      console.log(
+        "PASS official host reads shared policy, preview reaches SQLite, no path in worker",
+      );
+      await save({ mode: "native", recording: false });
+      await delay(500);
+    }
     const [first] = await Promise.all([
       call("const [app]=await cua.listApps();nodeRepl.write('bound '+app.pid)"),
       pick("edit", transport.pid),
@@ -279,4 +378,5 @@ try {
   await runtime.dispose();
   target.kill();
   pilot?.kill();
+  await rm(freefallDirectory, { recursive: true, force: true, maxRetries: 3 });
 }

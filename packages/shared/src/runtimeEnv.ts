@@ -88,6 +88,7 @@ const SANITIZED_RUNTIME_ENV_KEYS = [
   // MCP server / Bash 子进程，同一个 confused-deputy 又成立。剔除一个已不用的键是零成本的。
   "ZCODE_CUA_PERMISSION_BROKER_TOKEN",
   "ZCODE_CUA_PERMISSION_BROKER_REFRESH_MARKER",
+  "ZKALI_FREEFALL_DIRECTORY",
   "ZCODE_CUA_PLUGIN_AUTHORITY",
   // 官方命令端点的地址与 token 属于某一个 session，由 agent 定向注入；从父进程继承来的
   // 值（例如嵌套运行的 agent）一律剔除，避免一个 session 拿着另一个 session 的 token。
@@ -123,6 +124,7 @@ const NON_TOOL_PASSTHROUGH_RUNTIME_ENV_KEYS = [
   // CUA broker 凭据不得经 tool-env-passthrough 恢复到 Bash/tool 子进程（否则等于绕过上面的剔除）。
   ZCODE_CUA_BROKER_SOCKET_ENV_KEY,
   "ZCODE_CUA_PERMISSION_BROKER_REFRESH_MARKER",
+  "ZKALI_FREEFALL_DIRECTORY",
   "ZCODE_CUA_PLUGIN_AUTHORITY",
   ZCODE_OFFICIAL_ENDPOINT_ENV_KEY,
   ZCODE_OFFICIAL_ENDPOINT_TOKEN_ENV_KEY,
@@ -157,6 +159,7 @@ interface CapturedCuaBrokerCredentials {
   socket: string;
   pluginAuthority: string;
   refreshMarker?: string;
+  freefallDirectory?: string;
 }
 
 let capturedCuaBrokerCredentials: Readonly<CapturedCuaBrokerCredentials> | undefined;
@@ -173,6 +176,7 @@ function captureZCodeCuaBrokerCredentials(env: Record<string, string | undefined
   const socket = env[ZCODE_CUA_BROKER_SOCKET_ENV_KEY]?.trim();
   const pluginAuthority = env[ZCODE_CUA_PLUGIN_AUTHORITY_ENV_KEY]?.trim();
   const refreshMarker = env["ZCODE_CUA_PERMISSION_BROKER_REFRESH_MARKER"]?.trim();
+  const freefallDirectory = env.ZKALI_FREEFALL_DIRECTORY?.trim();
   // 连接没有口令：socket + authority（config-provenance 随机数）同批出现才构成有效凭据组；
   // 半组说明上游注入不完整或正在轮换。
   if (socket && pluginAuthority) {
@@ -180,6 +184,7 @@ function captureZCodeCuaBrokerCredentials(env: Record<string, string | undefined
       socket,
       pluginAuthority,
       ...(refreshMarker ? { refreshMarker } : {}),
+      ...(freefallDirectory ? { freefallDirectory } : {}),
     });
     return;
   }
@@ -226,6 +231,7 @@ export function getCapturedZCodeCuaBrokerCredentials(): {
   socket: string | undefined;
   pluginAuthority: string | undefined;
   refreshMarker?: string;
+  freefallDirectory?: string;
 } {
   return capturedCuaBrokerCredentials
     ? { ...capturedCuaBrokerCredentials }

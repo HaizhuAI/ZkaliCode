@@ -1155,7 +1155,24 @@ export async function setupComputerUseRuntime({ globals }) {
     });
   }
 
+  const freefall = Object.freeze({
+    async observe(options) {
+      const result = await call("freefall_observe", {}, options);
+      assertOk("freefall_observe", result);
+      const table = result.structuredContent;
+      emitText(globals, JSON.stringify(table), options);
+      return table;
+    },
+    async command(payload, options) {
+      const result = await call("freefall_command", payload, options);
+      assertOk("freefall_command", result);
+      const receipt = result.structuredContent;
+      emitText(globals, JSON.stringify({ results: receipt.results, preview: receipt.preview }), options);
+      return receipt;
+    },
+  });
   const cua = {
+    ...(platform === "win32" ? { freefall } : {}),
     async getState(options) {
       return await inventory(options);
     },

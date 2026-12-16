@@ -670,6 +670,7 @@ import {
   resolveStableCuaWinRecipe,
 } from "#src/cua-permission-broker/stableCuaTransport.js";
 import { HELPER_APP_NAME } from "@zcode/zcode-cua/broker/helperConstants";
+import { freefallAdmin } from "@zcode/zcode-cua/freefall";
 import { resolveBrokerSocketPath, ZKALI_WINDOWS_UIA } from "@zcode/zcode-cua/broker/socketPath";
 import {
   DEFAULT_ZCODE_MODEL_CONTEXT_BUDGET_STRATEGY,
@@ -2092,7 +2093,24 @@ export function createLocalServices(options: {
   // 用户授权后从明确入口精确重启一次 Helper。重启**必须走 resolver.restart()**（不是裸 host.restart），
   // 因为 resolver 优先复用既有 socket/token；裸 host.restart() 可能 fresh 新凭据，使已有 Agent
   // 继续持有旧 transport，无法连接新的 broker。
+  // 与窗口执行进程共用桌面数据目录。远端服务不提供本机管理接口。
+  const freefallDirectory = () => join(projectDataRoot(), "freefall");
+  const localFreefall = () => {
+    if (options.serviceAuthorityMode !== "desktop-local" || process.platform !== "win32") {
+      throw new Error("Freefall is available on local Windows desktops only.");
+    }
+    return freefallAdmin(freefallDirectory());
+  };
   const cuaPermissionService: ICuaPermissionService = {
+    async getFreefall() {
+      return localFreefall().getFreefall();
+    },
+    async updateFreefall(policy) {
+      return localFreefall().updateFreefall(policy);
+    },
+    async clearFreefall(throughId) {
+      return localFreefall().clearFreefall(throughId);
+    },
     async getStatus(
       workspacePath: string,
       workspaceIdentity?: string,
@@ -2595,6 +2613,7 @@ export function createLocalServices(options: {
           ) {
             // 公开发行包没有私有 Helper。只允许本地桌面通过官方插件启动选窗流程。
             cuaProductHelperEnv[BROKER_SOCKET_ENV] = ZKALI_WINDOWS_UIA;
+            cuaProductHelperEnv.ZKALI_FREEFALL_DIRECTORY = freefallDirectory();
           } else {
             cuaProductHelperEnv = {
               [BROKER_UNAVAILABLE_ENV]:

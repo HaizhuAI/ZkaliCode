@@ -2085,6 +2085,18 @@ modules:
     layers:
       ui: .
     owner: conversation
+  # freefall-console：由 architecture:adopt 登记
+  - id: freefall-console
+    roots:
+      - packages/ui/src/settings/freefall
+    managed: true
+    requires: [ ui ]
+    publicEntrypoints:
+      - packages/ui/src/settings/freefall/index.ts
+      - packages/ui/src/settings/freefall/contract.ts
+    layers:
+      ui: .
+    owner: conversation
 
 global:
   # 临时时间戳（2026-09-10）：unmanaged-new-file 只约束此日期之后首次入库的文件。

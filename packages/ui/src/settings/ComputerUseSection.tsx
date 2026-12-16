@@ -40,6 +40,8 @@ import { runAfterSuccessfulPluginEnabledChange } from "@/settings/pluginEnabledC
 import { createCuaPermissionOnboardingOperationId } from "@/lib/cuaPermissionOnboardingOperation.js";
 import { waitForAccessibilityNotStale } from "@/settings/cuaPermissionRestartVerify.js";
 import { requiredCuaPermissionsForFreshStatus } from "@/settings/cuaPermissionPreparation.js";
+import { useSettingsSearchTarget } from "@/settings-search/contract.js";
+import { FreefallConsole } from "./freefall/index.js";
 import { ExternalLink } from "lucide-react";
 import {
   isComputerUseRemoteOrLinux,
@@ -84,6 +86,7 @@ export function ComputerUseSection({
     (isMacDesktop ?? supportsLocalMacCuaPermissionOnboarding(platform)) &&
     isLocalWorkspace;
   const supportsLocalWindowsWorkspace = isWindowsDesktop && isLocalWorkspace;
+  const consoleTarget = useSettingsSearchTarget("settings.computerUse.freefall");
   const supportsComputerUseSettings = supportsLocalMacWorkspace || supportsLocalWindowsWorkspace;
   const availability = resolveComputerUseAvailability({
     isDesktop: isDesktop || isWindowsDesktop || supportsLocalMacWorkspace,
@@ -746,6 +749,18 @@ export function ComputerUseSection({
           }
         />
       </SettingsGroupCard>
+
+      {supportsLocalWindowsWorkspace && (
+        <div
+          tabIndex={-1}
+          ref={consoleTarget.ref}
+          data-settings-search-id="settings.computerUse.freefall"
+          data-settings-search-highlighted={consoleTarget.highlighted || undefined}
+          className={consoleTarget.highlighted ? "rounded-2xl ring-2 ring-zk-emerald/50" : "outline-none"}
+        >
+          <FreefallConsole enabled={cuaEnabled} />
+        </div>
+      )}
 
       {/* CUA 未启用时隐藏下方权限配置，只留总开关，避免一堆禁用项。 */}
       {cuaEnabled && supportsLocalMacWorkspace ? (

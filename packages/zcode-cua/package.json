@@ -1,6 +1,6 @@
 {
   "name": "@zcode/zcode-cua",
-  "version": "0.6.7",
+  "version": "0.6.8",
   "private": true,
   "description": "Window-scoped Windows UI Automation for desktop sessions. Private helper and other transports unavailable.",
   "license": "Apache-2.0",
@@ -9,6 +9,10 @@
     ".": {
       "types": "./index.d.ts",
       "import": "./index.js"
+    },
+    "./freefall": {
+      "types": "./freefall.d.ts",
+      "import": "./src/freefall-store.js"
     },
     "./frame-contract": {
       "types": "./frame-contract.d.ts",

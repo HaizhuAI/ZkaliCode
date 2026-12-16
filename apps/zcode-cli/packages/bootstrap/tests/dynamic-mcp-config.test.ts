@@ -253,3 +253,70 @@ it("sessions in one process share the injected configuration source registry", a
     await rm(root, { recursive: true, force: true });
   }
 });
+
+it("reconciles the official Computer Use root when toggling within a running browser session", async () => {
+  const root = await mkdtemp(join(tmpdir(), "zkali-cua-watch-"));
+  const user = join(root, "user.json");
+  const marketplace = "zcode-plugins-official";
+  const plugins = ["browser-use", "computer-use", "node-repl-host"].map((name) => ({
+    id: name + "@" + marketplace,
+    source: "official",
+    marketplace,
+    name,
+    enabled: name !== "computer-use",
+    rootPath: join(root, name),
+  }));
+  const change = (enabled: boolean) =>
+    writeFile(
+      user,
+      JSON.stringify({
+        plugins: {
+          enabledPlugins: {
+            ["computer-use@" + marketplace]: enabled,
+            ["browser-use@" + marketplace]: true,
+          },
+        },
+      }),
+    );
+  for (const p of plugins) {
+    await mkdir(join(p.rootPath, ".zcode-plugin"), { recursive: true });
+    await writeFile(
+      join(p.rootPath, ".zcode-plugin", "plugin.json"),
+      JSON.stringify({ name: p.name, version: "1.0.0" }),
+    );
+  }
+  await change(false);
+  const source = await createAppMcpConfigurationSource({
+    options: { pluginStorageRoot: join(root, "storage") },
+    configResult: { sources: { user: { path: user } } } as ConfigResult,
+    runtimeFeatures: { browserUse: true },
+    pluginOutcome: { plugins } as unknown as PluginLoadOutcome,
+    builtInMcpServers: {
+      node_repl: {
+        type: "stdio",
+        command: process.execPath,
+        env: { ZCODE_PLUGIN_ROOT: join(root, "browser-use") },
+      },
+    },
+    cliStorageRoot: root,
+    workingDirectory: root,
+    logger: { warn: vi.fn(), debug: vi.fn() } as unknown as Logger,
+  });
+  const env = () => {
+    const host = source.getSnapshot().servers.node_repl;
+    return host?.type === "stdio" ? host.env : undefined;
+  };
+  try {
+    expect(env()?.ZCODE_CUA_PLUGIN_ROOT).toBeUndefined();
+    await change(true);
+    await vi.waitFor(() => expect(env()?.ZCODE_CUA_PLUGIN_ROOT).toBe(join(root, "computer-use")), {
+      timeout: 5000,
+    });
+    await change(false);
+    await vi.waitFor(() => expect(env()?.ZCODE_CUA_PLUGIN_ROOT).toBeUndefined(), { timeout: 5000 });
+    expect(env()?.ZCODE_PLUGIN_ROOT).toBe(join(root, "browser-use"));
+  } finally {
+    source.close();
+    await rm(root, { recursive: true, force: true });
+  }
+}, 20000);

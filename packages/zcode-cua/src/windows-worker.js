@@ -19,7 +19,7 @@ Add-Type -ReferencedAssemblies $refs -TypeDefinition $code
 `;
 const encode = (s) => Buffer.from(s, "utf8").toString("base64") + "\n";
 
-export function startWindowsWorker(onClose) {
+export function startWindowsWorker(onClose, policy) {
   const root = process.env.SystemRoot;
   const child = spawn(
     join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe"),
@@ -28,20 +28,24 @@ export function startWindowsWorker(onClose) {
       cwd: root,
       windowsHide: true,
       stdio: ["pipe", "pipe", "ignore"],
-      env: Object.fromEntries(
-        [
-          "SystemRoot",
-          "WINDIR",
-          "TEMP",
-          "TMP",
-          "USERPROFILE",
-          "LOCALAPPDATA",
-          "APPDATA",
-          "ProgramData",
-          "ProgramFiles",
-          "SystemDrive",
-        ].map((k) => [k, process.env[k]]),
-      ),
+      env: {
+        ZKALI_WINDOW_MODE: policy.mode,
+        ZKALI_WINDOW_CAPTURE: policy.screenshots ? "1" : "0",
+        ...Object.fromEntries(
+          [
+            "SystemRoot",
+            "WINDIR",
+            "TEMP",
+            "TMP",
+            "USERPROFILE",
+            "LOCALAPPDATA",
+            "APPDATA",
+            "ProgramData",
+            "ProgramFiles",
+            "SystemDrive",
+          ].map((k) => [k, process.env[k]]),
+        ),
+      },
     },
   );
   let pending,

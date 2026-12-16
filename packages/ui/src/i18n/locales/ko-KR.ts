@@ -8511,6 +8511,8 @@ const koKR: Record<string, string> = {
   "cuaPermission.ready.sessionValidationHint":
     "첫 세션이 시작되면 ZCode가 해당 세션을 기준으로 Computer Use 도구를 확인합니다.",
   "settings.computerUse.title": "Computer Use",
+  "settings.computerUse.freefall": "Freefall 관리 및 실행 데이터",
+  "settings.computerUse.freefall.description": "미리 보기, 작업 안내, 창 제어, 개인정보 보호 및 JSONL 로그",
   "settings.computerUse.toggleLabel": "Computer Use 사용",
   "settings.computerUse.toggleDescription":
     "켜면 Computer Use와 해당 MCP 서버 및 스킬이 사용 설정됩니다.",

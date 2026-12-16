@@ -9,7 +9,12 @@ import type { AgentRuntimeConfig } from "@zcode/core";
 import type { Logger, McpServerConfig, PluginLoadOutcome } from "@zcode/contracts";
 import type { ZCodeAppOptions } from "./types.js";
 import { getPluginStorageRoot } from "./paths.js";
-import { DEFAULT_ENABLED_OFFICIAL_PLUGIN_IDS } from "./official-plugin-definitions.js";
+import {
+  DEFAULT_ENABLED_OFFICIAL_PLUGIN_IDS,
+  OFFICIAL_CUA_PLUGIN_ID,
+  OFFICIAL_NODE_REPL_HOST_PLUGIN_ID,
+} from "./official-plugin-definitions.js";
+import { resolveBuiltInNodeReplMcpServers } from "./built-in-node-repl.js";
 import { resolveEffectiveMcpConfiguration } from "../mcp-config.js";
 import {
   injectNodeReplBrowserBroker,
@@ -56,14 +61,42 @@ export async function createAppMcpConfigurationSource(input: {
     env: options.env,
     defaultEnabledPlugins: new Set(DEFAULT_ENABLED_OFFICIAL_PLUGIN_IDS),
     logger: input.logger,
-    prepare(servers, pluginServers, enabled) {
+    prepare(servers, pluginServers, enabled, officialRoots) {
+      // 旧逻辑始终引用启动快照。运行中启用电脑控制时，已有浏览器宿主看得到 js
+      // 却没有 SDK 根和权限凭据。按同一次加载的官方清单重建，保留其他内建服务。
+      const builtInServers = { ...input.builtInMcpServers };
+      let computerUse = input.runtimeFeatures?.computerUse === true;
+      const plugins = input.pluginOutcome.plugins;
+      const host = plugins.find(
+        (p) => p.id === OFFICIAL_NODE_REPL_HOST_PLUGIN_ID && p.source === "official",
+      );
+      const cua = plugins.find((p) => p.id === OFFICIAL_CUA_PLUGIN_ID && p.source === "official");
+      if (host && cua) {
+        const active = officialRoots.get(cua.id) === cua.rootPath;
+        // 初始状态一致时沿用调用方提供的内建集合，不能凭默认浏览器配置新增宿主。
+        if (active !== computerUse) {
+          delete builtInServers.node_repl;
+          const live = resolveBuiltInNodeReplMcpServers({
+            pluginOutcome: {
+              plugins: plugins
+                .filter((p) => p.source === "official")
+                .map((p) =>
+                  p.id === OFFICIAL_CUA_PLUGIN_ID ? { ...p, enabled: p === cua && active } : p,
+                ),
+            },
+            workingDirectory,
+          });
+          Object.assign(builtInServers, live);
+        }
+        computerUse = active;
+      }
       const effective = resolveEffectiveMcpConfiguration({
         enabled,
         servers,
         pluginServers,
         explicit: options.runtimeConfig?.mcp,
-        builtInServers: input.builtInMcpServers,
-        computerUse: input.runtimeFeatures?.computerUse === true,
+        builtInServers,
+        computerUse: computerUse && !!builtInServers.node_repl,
       });
       const broker =
         effective.mcp.servers.node_repl?.type === "stdio"

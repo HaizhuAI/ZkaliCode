@@ -29,6 +29,7 @@ export interface ComputerUseRuntime {
 
 export interface ComputerUseRuntimeOptions {
   brokerSocketPath?: string;
+  freefallDirectory?: string;
   refreshMarkerPath?: string;
   ensureBrokerAvailable?: () => Promise<void>;
   env?: Record<string, string | undefined>;

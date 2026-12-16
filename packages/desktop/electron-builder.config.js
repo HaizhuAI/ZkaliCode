@@ -848,6 +848,7 @@ export default {
         ]
       : []),
     { from: resolve(workspaceRoot, noticesFileName), to: noticesFileName },
+    { from: resolve(workspaceRoot, "docs/zkali/freefall-license.txt"), to: "licenses/freefall.txt" },
     ...(targetPlatform.os === "darwin"
       ? [
           ...(shouldPackageComputerUseHelper

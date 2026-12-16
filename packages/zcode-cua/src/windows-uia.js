@@ -47,7 +47,40 @@ public static class ZkaliWindow {
     return b.ToString();
   }
   static readonly JavaScriptSerializer Json=new JavaScriptSerializer{MaxJsonLength=9000000};
+  static readonly string mode=Environment.GetEnvironmentVariable("ZKALI_WINDOW_MODE");
+  static readonly bool previews=mode=="guide"||mode=="dry-run";
   static Choice selected;
+  static Form statusBar;
+  static Label statusLabel;
+  static string ModeName(){
+    return mode=="guide"?"操作引导":mode=="dry-run"?"动作预演":mode=="background"?"窗口操作":"原生";
+  }
+  static void Guide(Node n){
+    string label=Short(n.Name);
+    if(label.Length==0)label=n.Role;
+    statusBar.BeginInvoke((Action)delegate{
+      statusLabel.Text="引导  ·  "+label;
+      var r=n.Rect;
+      if(r.IsEmpty)return;
+      var marker=new Form{TopMost=true,FormBorderStyle=FormBorderStyle.None,ShowInTaskbar=false,
+        StartPosition=FormStartPosition.Manual,BackColor=Color.FromArgb(16,184,158),
+        Bounds=new Rectangle((int)r.Left-3,(int)r.Top-3,(int)r.Width+6,(int)r.Height+6)};
+      var outline=new Region(marker.ClientRectangle);
+      outline.Exclude(new Rectangle(3,3,(int)r.Width,(int)r.Height));
+      marker.Region=outline;
+      var hide=new System.Windows.Forms.Timer{Interval=2200};
+      hide.Tick+=delegate{hide.Stop();marker.Dispose();hide.Dispose();};
+      marker.Show(statusBar);
+      statusBar.Activate();
+      hide.Start();
+    });
+  }
+  static bool SensitiveAction(Node node,Map args){
+    string pattern=@"(?i)删除|移除|付款|支付|购买|转账|提交|发送|发布|清空|授权|确认订单|\b(delete|remove|pay|buy|purchase|send|submit|transfer|publish|erase|checkout)\b";
+    if(System.Text.RegularExpressions.Regex.IsMatch(node.Label??"",pattern))return true;
+    if(args.ContainsKey("text")&&((string)args["text"]).IndexOfAny(new char[]{'\n','\r'})>=0)return true;
+    return false;
+  }
   static bool capture,control;
   static volatile bool stopped;
   static readonly Stopwatch clock=Stopwatch.StartNew();
@@ -101,6 +134,10 @@ public static class ZkaliWindow {
       list.SelectedIndex=-1;
       var write=new CheckBox{Left=24,Top=285,Width=245,Height=32,Text="允许操作选定窗口"};
       var image=new CheckBox{Left=280,Top=285,Width=240,Height=32,Text="允许共享窗口截图"};
+      write.Enabled=!previews;
+      if(previews){write.Text=ModeName()+" · 不发送输入";hint.Text="只读取你选择的窗口并显示动作建议。内容可能发送给模型，请避开密码和敏感信息。";}
+      image.Enabled=Environment.GetEnvironmentVariable("ZKALI_WINDOW_CAPTURE")=="1";
+      if(!image.Enabled)image.Text="已在设置中禁止截图";
       var ok=new Button{Left=389,Top=345,Width=135,Height=43,Text="授权所选窗口",Enabled=false,BackColor=Color.FromArgb(30,64,175),ForeColor=Color.White,FlatStyle=FlatStyle.Flat};
       var no=new Button{Left=260,Top=345,Width=115,Height=43,Text="拒绝"};
       list.SelectedIndexChanged+=delegate{ok.Enabled=list.SelectedIndex>=0;};
@@ -117,8 +154,8 @@ public static class ZkaliWindow {
         ok.Click+=delegate{
           if(selected!=null||list.SelectedIndex<0)return;
           selected=(Choice)list.Items[list.SelectedIndex];
-          capture=image.Checked;
-          control=write.Checked;
+          capture=image.Enabled&&image.Checked;
+          control=write.Enabled&&write.Checked;
           selection.Stop();
           f.CancelButton=null;
           foreach(Control c in f.Controls)c.Visible=false;
@@ -164,6 +201,9 @@ public static class ZkaliWindow {
         bar.BackColor=Color.FromArgb(24,34,55);
         bar.Font=new Font("Microsoft YaHei UI",10);
         var badge=new Label{Left=13,Top=15,Width=255,Height=30,ForeColor=Color.White,AutoEllipsis=true,Text=(control?"操作":"只读")+(capture?" + 截图":"")+"  ·  "+selected.Name};
+        statusBar=bar;
+        statusLabel=badge;
+        if(mode!="native")badge.Text=ModeName()+(control?"":" · 只读")+(capture?" + 截图":"")+"  ·  "+selected.Name;
         var stop=new Button{Left=272,Top=8,Width=98,Height=37,Text="停止",ForeColor=Color.White,BackColor=Color.FromArgb(190,44,57),FlatStyle=FlatStyle.Flat};
         stop.Click+=delegate{stopped=true;bar.Close();};
         bar.Controls.AddRange(new Control[]{badge,stop});
@@ -219,7 +259,7 @@ public static class ZkaliWindow {
     nodes.Add(n);
     var rect=n.Rect;
     var box=rect.IsEmpty?null:new int[]{(int)rect.Left-bounds.L,(int)rect.Top-bounds.T,(int)rect.Width,(int)rect.Height};
-    items.Add(new {index=i,role=n.Role,name=n.Name,value=value,actions=a,bounds=box});
+    items.Add(new {index=i,enabled=el.Current.IsEnabled,role=n.Role,name=n.Name,value=value,actions=a,bounds=box});
     text.Append("[").Append(i).Append("] ").Append(n.Role).Append(" ").Append(Json.Serialize(n.Name));
     if(value.Length!=0)text.Append(" value=").Append(Json.Serialize(value));
     if(a.Count>0)text.Append(" (").Append(String.Join(",",a)).Append(")");
@@ -272,7 +312,7 @@ public static class ZkaliWindow {
     if(partial)text.AppendLine("[partial tree]");
     if(sensitive)text.AppendLine("[protected field omitted]");
     return new {app=App,window=Window,state_id=state,elements=items,text=text.ToString(),
-      snapshot_mode="full",frame_id=frame,png=png,control=control,
+      frame=new int[]{bounds.R-bounds.L,bounds.B-bounds.T},partial=partial,snapshot_mode="full",frame_id=frame,png=png,control=control,
       non_actionable_reason=png!=null?null:!capture?"Screenshot sharing off":sensitive?"Protected field":"Capture unavailable or tree incomplete"};
   }
 
@@ -317,14 +357,23 @@ public static class ZkaliWindow {
     if(method=="list_apps"||method=="list_windows"||method=="request_access")
       return new {app=App,window=Window,screenshots=capture,control=control};
     if(method=="get_app_state")return Observe(args);
-    if(!control)return Fail("permission_denied","Window is shared read-only.");
+    bool preview=previews||true.Equals(args["preview"]);
+    if(!control&&!preview)return Fail("permission_denied","Window is shared read-only.");
     var n=Find(args);
     if(!Same(n))return Fail("element_unavailable","Target changed or stale. Observe again.");
     string action=method;
     if(method=="left_click")action=n.Actions.Find(a=>a=="invoke"||a=="toggle"||a=="select"||a=="focus");
     if(method=="perform_action")action=(string)args["action"];
     if(method=="type"||method=="paste")action="set_value";
-    if(!n.Actions.Contains(action))return Fail("action_unavailable","Control does not support this action.");
+    if(action!="point"&&!n.Actions.Contains(action))return Fail("action_unavailable","Control does not support this action.");
+    if(mode!="native"&&!preview&&SensitiveAction(n,args))
+      return Fail("permission_denied","Sensitive operation. The user must perform it in the selected window.");
+    if(preview){
+      if(true.Equals(args["guide"]))Guide(n);
+      var rect=n.Rect;
+      nodes.Clear();frame=null;
+      return new {app=App,window=Window,action_sent=false,bounds=rect.IsEmpty?null:new int[]{(int)rect.Left-bounds.L,(int)rect.Top-bounds.T,(int)rect.Width,(int)rect.Height}};
+    }
     if(!Live())return Fail("not_authorized","Access ended.",true);
     var e=n.El;
     nodes.Clear();frame=null;

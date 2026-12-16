@@ -362,6 +362,7 @@ function workerEnvironment(): NodeJS.ProcessEnv {
   const env = { ...process.env };
   delete env[NODE_REPL_BROWSER_BROKER_SOCKET_ENV];
   delete env[NODE_REPL_BROWSER_BROKER_TOKEN_ENV];
+  delete env.ZKALI_FREEFALL_DIRECTORY;
   return env;
 }
 
@@ -464,6 +465,7 @@ export function captureComputerUseRuntimeFromEnvironment(
   }
   return createComputerUseRuntime({
     brokerSocketPath: socketPath,
+    freefallDirectory: env.ZKALI_FREEFALL_DIRECTORY?.trim(),
     refreshMarkerPath: env.ZCODE_CUA_PERMISSION_BROKER_REFRESH_MARKER?.trim(),
   });
 }

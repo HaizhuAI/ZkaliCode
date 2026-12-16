@@ -75,7 +75,7 @@ export const officialSeaPlugins = [
     requiresRuntime: true,
     requiredRuntimePaths: ["dist/mcp/server.js"],
     rootPath: join("packages", "node-repl-host"),
-    version: "0.7.2",
+    version: "0.7.3",
   },
   {
     marketplace: "zcode-plugins-official",
@@ -289,7 +289,7 @@ export const officialSeaPlugins = [
     requiresRuntime: false,
     rootPath: join("packages", "zcode-cua-plugin"),
     targets: CUA_SEA_TARGETS,
-    version: "0.6.7",
+    version: "0.6.8",
   },
   {
     // zkali 定制发行：网安团队 v2 插件（含纯静态 HTML MCP Apps 面板 ui/warroom.html 与纯 Node MCP），

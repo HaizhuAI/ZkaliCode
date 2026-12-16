@@ -8,6 +8,7 @@ export interface SettingsSearchAvailability {
   notWindows: boolean;
   workflow: boolean;
   computerUse: boolean;
+  freefall?: boolean;
 }
 
 // 翻译 key 同时作为稳定定位 id；索引只描述入口，不持有任何配置值。
@@ -276,6 +277,12 @@ export const SETTINGS_SEARCH_ITEMS = [
     section: "computerUse",
     description: "settings.computerUse.toggleDescription",
     visibility: "computerUse",
+  },
+  {
+    id: "settings.computerUse.freefall",
+    section: "computerUse",
+    description: "settings.computerUse.freefall.description",
+    visibility: "freefall",
   },
   {
     id: "settings.computerUse.composerEntry.label",

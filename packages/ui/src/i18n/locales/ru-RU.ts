@@ -8670,6 +8670,8 @@ const ruRU: Record<string, string> = {
   "cuaPermission.ready.sessionValidationHint":
     "При запуске первого сеанса ZCode проверит инструменты Computer Use именно для этого сеанса.",
   "settings.computerUse.title": "Computer Use",
+  "settings.computerUse.freefall": "Управление Freefall и статистика",
+  "settings.computerUse.freefall.description": "Предпросмотр, подсказки, действия в окне, конфиденциальность и журналы JSONL",
   "settings.computerUse.toggleLabel": "Включить Computer Use",
   "settings.computerUse.toggleDescription": "Включает Computer Use — его MCP-сервер и навыки.",
   "settings.computerUse.composerEntry.label": "Показывать кнопку Computer Use в поле ввода",

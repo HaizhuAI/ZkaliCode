@@ -1,3 +1,6 @@
+import { randomUUID } from "node:crypto";
+import { defaults } from "./freefall-store.js";
+import { activityName, decodeCommand, elementTable } from "./freefall-protocol.js";
 import { CUA_APP_ASSOCIATIONS_META_KEY } from "../host-display-contract.js";
 
 const reads = new Set(["list_apps", "list_windows", "request_access", "get_app_state"]);
@@ -128,13 +131,30 @@ function local(c) {
 }
 
 // 只有宿主账本里的会话可复用选窗授权。子进程持有全部 UIA 引用，结束后不能恢复。
-export function createWindowRuntime(startWorker) {
+export function createWindowRuntime(startWorker, journal) {
+  const readPolicy = () => (journal ? journal.policy() : defaults);
+  function currentPolicy(lease) {
+    try {
+      return readPolicy().revision === lease.revision;
+    } catch {
+      return false;
+    }
+  }
+  function record(policy, event) {
+    if (!journal || !policy.recording) return;
+    try {
+      journal.record(policy, event);
+    } catch {
+      /* 记录失败不重发可能已经执行的操作。 */
+    }
+  }
   let current,
     disposed = false;
   function release(lease, reason = "cancelled") {
     if (!lease || current !== lease) return;
     current = undefined;
     clearTimeout(lease.expiry);
+    clearInterval(lease.watch);
     lease.cancel?.(reason);
     lease.worker.close();
   }
@@ -143,8 +163,10 @@ export function createWindowRuntime(startWorker) {
       if (local(context) && current?.owner === ownerOf(context)) release(current);
     },
     async dispose() {
+      if (disposed) return;
       disposed = true;
       release(current);
+      journal?.close();
     },
     async execute({ context, toolName, arguments: args = {}, signal }) {
       if (disposed || !local(context))
@@ -153,34 +175,128 @@ export function createWindowRuntime(startWorker) {
       if (current && current.owner !== owner)
         return failure("controller_busy", "Another desktop session is active.");
       if (toolName === "stop_computer_control") {
+        if (current)
+          record(current.policy, {
+            run: current.run,
+            action: "stop",
+            source: "sdk",
+            outcome: "ok",
+            ms: 0,
+          });
         release(current);
         return result({ stopped: true });
       }
       if (signal?.aborted) return failure("cancelled", "Request cancelled.");
-      const request = normalize(toolName, args);
-      if (!request)
-        return failure(
-          "action_unavailable",
-          "Unsupported Windows UIA action or input. Observe controls and use a supported action.",
+      let policy;
+      try {
+        policy = readPolicy();
+      } catch {
+        release(current);
+        return failure("broker_unavailable", "Cannot verify local control policy.");
+      }
+      // 任何策略变化均撤销旧授权，不能让 dry-run 观察跨模式升级为真实执行。
+      if (current && policy.revision !== current.revision) release(current);
+      const isObserve = toolName === "freefall_observe",
+        isCommand = toolName === "freefall_command";
+      const protocol = isObserve || isCommand;
+      const run = current?.run ?? randomUUID();
+      const start = performance.now();
+      let mode = policy.mode;
+      let action = activityName(toolName, args ?? {});
+      const finish = (reply) => {
+        const data = reply.structuredContent;
+        const code = reply.isError ? JSON.parse(reply.content[0].text).code : undefined;
+        const outcome = data?.preview
+          ? mode === "guide"
+            ? "guide"
+            : "preview"
+          : code
+            ? ["cancelled", "timeout", "broker_unavailable"].includes(code)
+              ? "failed"
+              : "blocked"
+            : "ok";
+        record(
+          { ...policy, mode },
+          {
+            run,
+            action,
+            source: protocol ? "freefall" : "sdk",
+            outcome,
+            ms: performance.now() - start,
+            image: reply.content.some((c) => c.type === "image"),
+          },
         );
+        return reply;
+      };
+      if (policy.paused) return failure("not_authorized", "Window control is paused in settings.");
       if (current?.pending) return failure("controller_busy", "Wait for the previous operation.");
-      const mutation = actions.has(toolName);
+      if (protocol && policy.mode === "native")
+        return failure("not_authorized", "Choose a Freefall mode in Computer Use settings.");
+      const wire = isCommand ? decodeCommand(args, current, policy) : undefined;
+      if (isCommand && !wire)
+        return finish(
+          failure(
+            "invalid_request",
+            "Invalid or stale Freefall command. Observe again. Do not replay a previous command.",
+          ),
+        );
+      const request =
+        wire?.request ??
+        (isObserve
+          ? { method: "get_app_state", visible: true, screenshot: false }
+          : normalize(toolName, args));
+      if (!request)
+        return finish(failure("action_unavailable", "Unsupported Windows UIA action or input."));
+      if (wire) {
+        action = activityName(request.method, request);
+        mode = wire.mode;
+      }
+      const mutation = actions.has(request.method) || request.method === "point";
       if (!current && mutation)
-        return failure("not_authorized", "Select and observe a window first.");
+        return finish(failure("not_authorized", "Select and observe a window first."));
+      if (request.screenshot && !policy.screenshots) request.screenshot = false;
+      request.preview = mutation && (mode === "dry-run" || mode === "guide");
+      request.guide = mutation && mode === "guide";
+      request.guard = policy.mode !== "native";
+      request.mode = policy.mode;
+      if (mutation && request.guard && !request.preview && current.count >= policy.limit)
+        return finish(
+          failure(
+            "permission_denied",
+            "Window action budget exhausted. Stop and request new access.",
+          ),
+        );
       const cold = !current;
       if (cold) {
         try {
-          const lease = { owner };
-          lease.worker = startWorker(() => release(lease, "worker_closed"));
+          const lease = {
+            owner,
+            policy,
+            revision: policy.revision,
+            run,
+            count: 0,
+            seq: 0,
+            seen: new Set(),
+            started: performance.now(),
+          };
+          lease.worker = startWorker(() => release(lease, "worker_closed"), policy);
           current = lease;
           lease.expiry = setTimeout(() => release(lease, "timeout"), 300000);
           lease.expiry.unref();
+          if (journal) {
+            lease.watch = setInterval(() => {
+              if (!currentPolicy(lease)) release(lease);
+            }, 500);
+            lease.watch.unref();
+          }
         } catch {
-          return failure("unavailable", "Windows UI Automation could not start.");
+          return finish(failure("broker_unavailable", "Windows UI Automation could not start."));
         }
       }
       const lease = current;
       lease.pending = true;
+      if (mutation || request.method === "get_app_state") lease.table = undefined;
+      if (mutation && !request.preview) lease.count++;
       const abort = () => release(lease);
       signal?.addEventListener("abort", abort, { once: true });
       const deadline = setTimeout(() => release(lease, "timeout"), cold ? 55000 : 12000);
@@ -189,30 +305,68 @@ export function createWindowRuntime(startWorker) {
           lease.cancel = reject;
         });
         const data = await Promise.race([lease.worker.request(request), interrupted]);
+        if (current !== lease || !currentPolicy(lease)) {
+          release(lease);
+          return finish(
+            failure("cancelled", "Window authorization changed.", mutation && !request.preview),
+          );
+        }
         if (data.code) {
           if (data.fatal) release(lease);
-          return failure(data.code, data.message, data.sent === true);
+          return finish(failure(data.code, data.message, data.sent === true));
         }
         const { app, window, png, ...fields } = data;
+        if (isObserve) {
+          lease.table = elementTable(data, ++lease.seq);
+          return finish(result(lease.table, app));
+        }
+        if (mutation && request.preview) {
+          const preview = { mode, action, index: request.index, bounds: fields.bounds };
+          if (!wire) {
+            const denied = failure(
+              "permission_denied",
+              "Preview only. No input was sent. Use agent.computerUse.freefall for preview details.",
+            );
+            denied.structuredContent = { preview, action_sent: false };
+            return finish(denied);
+          }
+          Object.assign(fields, { preview, action_sent: false, dispatch_status: "not_sent" });
+        }
+        if (wire)
+          fields.results = [
+            {
+              cmd_id: wire.id,
+              ok: true,
+              at: (performance.now() - lease.started) / 1000,
+              observed: { mode, action_sent: fields.action_sent === true },
+            },
+          ];
         if (toolName === "request_access")
-          return result({
-            ready: true,
-            app,
-            window,
-            screenshots: fields.screenshots,
-            control: fields.control,
-          });
-        if (toolName === "list_apps") return result({ apps: [app] });
-        if (toolName === "list_windows") return result({ windows: [window] }, app);
-        return result({ ...fields, app, window }, app, png);
+          return finish(
+            result({
+              ready: true,
+              app,
+              window,
+              mode: policy.mode,
+              screenshots: fields.screenshots && policy.screenshots,
+              control: fields.control && !["guide", "dry-run"].includes(policy.mode),
+            }),
+          );
+        if (toolName === "list_apps") return finish(result({ apps: [app] }, undefined));
+        if (toolName === "list_windows") return finish(result({ windows: [window] }, app));
+        return finish(
+          result({ ...fields, app, window }, app, policy.screenshots ? png : undefined),
+        );
       } catch (err) {
         release(lease);
         const code =
           err === "timeout" ? "timeout" : err === "cancelled" ? "cancelled" : "broker_unavailable";
-        return failure(
-          code,
-          "Window control stopped or unavailable. Verify the result before retrying.",
-          mutation,
+        return finish(
+          failure(
+            code,
+            "Window control stopped or unavailable. Verify the result before retrying.",
+            mutation && !request.preview,
+          ),
         );
       } finally {
         clearTimeout(deadline);

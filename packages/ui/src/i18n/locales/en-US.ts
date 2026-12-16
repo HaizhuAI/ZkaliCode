@@ -9128,6 +9128,8 @@ const enUS: Record<string, string> = {
   "cuaPermission.ready.sessionValidationHint":
     "zkali will verify the Computer Use tools against the exact session when your first session starts.",
   "settings.computerUse.title": "Computer Use",
+  "settings.computerUse.freefall": "Freefall controls and activity",
+  "settings.computerUse.freefall.description": "Dry run, guidance, window actions, privacy and JSONL logs",
   "settings.computerUse.toggleLabel": "Enable Computer Use",
   "settings.computerUse.toggleDescription":
     "Turning this on enables Computer Use — its MCP server and skills.",

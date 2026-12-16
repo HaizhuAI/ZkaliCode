@@ -138,7 +138,34 @@ export interface CuaPermissionRestartOptions {
   [key: string]: unknown;
 }
 
+export type FreefallMode = "native" | "dry-run" | "guide" | "background";
+export interface FreefallPolicy {
+  revision: number;
+  mode: FreefallMode;
+  paused: boolean;
+  screenshots: boolean;
+  recording: boolean;
+  limit: number;
+}
+export interface FreefallEvent {
+  id: number;
+  at: number;
+  run: string;
+  action: "observe" | "access" | "click" | "type" | "focus" | "scroll" | "point" | "stop" | "other";
+  mode: FreefallMode;
+  source: "sdk" | "freefall";
+  outcome: "ok" | "blocked" | "failed" | "preview" | "guide";
+  ms: number;
+  image: boolean;
+}
+export interface FreefallSnapshot {
+  policy: FreefallPolicy;
+  events: FreefallEvent[];
+}
 export interface ICuaPermissionService {
+  getFreefall(): Promise<FreefallSnapshot>;
+  updateFreefall(policy: FreefallPolicy): Promise<FreefallSnapshot>;
+  clearFreefall(throughId: number): Promise<FreefallSnapshot>;
   getStatus(
     workspacePath: string,
     workspaceIdentity?: string,

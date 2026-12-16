@@ -52,17 +52,23 @@ export async function runPluginHostCommand(ctx: RunContext, argv: string[]): Pro
     }
 
     const originalArgv = process.argv;
+    const originalFreefallDirectory = process.env.ZKALI_FREEFALL_DIRECTORY;
     const originalBrokerSocket = process.env[ZCODE_CUA_BROKER_SOCKET_ENV_KEY];
     // shared node_repl 把同一凭据组恢复到环境，由 broker bridge 读取；旧的独立 CUA
     // MCP 不再拥有执行入口。
     process.argv = [process.execPath, serverPath, ...serverArgs];
     if (capturedBrokerCredentials.socket && process.env[ZCODE_CUA_NODE_REPL_HOST_ENV_KEY] === "1") {
       process.env[ZCODE_CUA_BROKER_SOCKET_ENV_KEY] = capturedBrokerCredentials.socket;
+      if (capturedBrokerCredentials.freefallDirectory) {
+        process.env.ZKALI_FREEFALL_DIRECTORY = capturedBrokerCredentials.freefallDirectory;
+      }
     }
     try {
       await module.main();
     } finally {
       process.argv = originalArgv;
+      if (originalFreefallDirectory === undefined) delete process.env.ZKALI_FREEFALL_DIRECTORY;
+      else process.env.ZKALI_FREEFALL_DIRECTORY = originalFreefallDirectory;
       if (originalBrokerSocket === undefined) {
         delete process.env[ZCODE_CUA_BROKER_SOCKET_ENV_KEY];
       } else {
