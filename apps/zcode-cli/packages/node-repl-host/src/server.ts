@@ -23,6 +23,7 @@ import {
 import {
   BROKER_SOCKET_ENV,
   IN_PROCESS_BROKER_SOCKET,
+  ZKALI_WINDOWS_UIA,
   mintBrokerSocketPath,
 } from "@zcode/zcode-cua/broker/socketPath";
 // 只加载 broker 协议常量；shared 总入口会初始化无关领域的 schema。
@@ -452,6 +453,12 @@ export function captureComputerUseRuntimeFromEnvironment(
 ): ComputerUseRuntime | undefined {
   const socketPath = env[BROKER_SOCKET_ENV]?.trim();
   if (!socketPath) return undefined;
+  if (
+    socketPath === ZKALI_WINDOWS_UIA &&
+    (!env.ZCODE_CUA_PLUGIN_ROOT?.trim() || env.ZCODE_CUA_NODE_REPL_HOST !== "1")
+  ) {
+    return undefined;
+  }
   if (socketPath === IN_PROCESS_BROKER_SOCKET) {
     return createInProcessComputerUseRuntime(env);
   }

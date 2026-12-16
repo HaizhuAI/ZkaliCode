@@ -238,8 +238,10 @@ function parseContext(value: unknown): ComputerUseRuntimeContext {
 async function readLine(socket: Socket, signal: AbortSignal): Promise<string> {
   return await new Promise((resolve, reject) => {
     let buffer = "";
-    const onData = (chunk: Buffer) => {
-      buffer += chunk.toString("utf8");
+    // UTF-8 中文可能跨 pipe 分片，逐块转字符串会把输入框内容变成替换字符。
+    socket.setEncoding("utf8");
+    const onData = (chunk: string) => {
+      buffer += chunk;
       if (Buffer.byteLength(buffer) > MAX_REQUEST_BYTES) {
         cleanup();
         reject(new Error("Computer Use broker request exceeded 1 MiB"));

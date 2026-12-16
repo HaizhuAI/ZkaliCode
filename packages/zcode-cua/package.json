@@ -1,8 +1,8 @@
 {
   "name": "@zcode/zcode-cua",
-  "version": "0.6.6",
+  "version": "0.6.7",
   "private": true,
-  "description": "API-compatible placeholder package for Computer Use. This build ships without Computer Use: every runtime surface reports unavailable and fails closed.",
+  "description": "Window-scoped Windows UI Automation for desktop sessions. Private helper and other transports unavailable.",
   "license": "Apache-2.0",
   "type": "module",
   "exports": {

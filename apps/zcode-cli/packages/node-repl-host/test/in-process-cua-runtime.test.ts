@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { InProcessComputerUseBroker } from "@zcode/zcode-cua/broker/in-process";
-import { BROKER_SOCKET_ENV, IN_PROCESS_BROKER_SOCKET } from "@zcode/zcode-cua/broker/socketPath";
+import { BROKER_SOCKET_ENV, IN_PROCESS_BROKER_SOCKET, ZKALI_WINDOWS_UIA } from "@zcode/zcode-cua/broker/socketPath";
 import {
   ZCODE_CUA_BROKER_SOCKET_ENV_KEY,
   ZCODE_CUA_IN_PROCESS_BROKER_SOCKET,
@@ -23,6 +23,16 @@ describe("in-process Computer Use runtime", () => {
   it("agrees with the CLI on the sentinel the CLI mints", () => {
     expect(IN_PROCESS_BROKER_SOCKET).toBe(ZCODE_CUA_IN_PROCESS_BROKER_SOCKET);
     expect(BROKER_SOCKET_ENV).toBe(ZCODE_CUA_BROKER_SOCKET_ENV_KEY);
+  });
+
+  it("only activates the UIA route for the enabled desktop plugin host", async () => {
+    const env = { [BROKER_SOCKET_ENV]: ZKALI_WINDOWS_UIA };
+    expect(captureComputerUseRuntimeFromEnvironment(env)).toBeUndefined();
+    const host = { ...env, ZCODE_CUA_NODE_REPL_HOST: "1" };
+    expect(captureComputerUseRuntimeFromEnvironment(host)).toBeUndefined();
+    const runtime = captureComputerUseRuntimeFromEnvironment({ ...host, ZCODE_CUA_PLUGIN_ROOT: "fixture" });
+    expect(runtime).toBeDefined();
+    await runtime?.dispose();
   });
 
   it("uses the in-process path only for the sentinel socket", () => {

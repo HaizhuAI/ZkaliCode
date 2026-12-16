@@ -3,7 +3,9 @@
 ## 规则
 
 Computer Use 的真实实现来自 workspace 包 `@zcode/zcode-cua`（producer）。开源导出用 `packages/zcode-cua`
-占位包替换它，占位包在 `package.json` 声明 `zcodeCuaPlaceholder: true`，所有能力 fail-closed。
+占位包替换它，`package.json` 保留 `zcodeCuaPlaceholder: true`，只表示不包含上游私有 Helper。
+
+ZkaliCode 本地 Windows 桌面有独立的 [UIA 执行层](../../specs/zkali-computer-use.md)，随 node_repl 打包。没有本机标记的入口和私有 broker 仍拒绝执行。
 
 占位包保留公共 `build` 和 `tsconfig.json` 入口，构建只检查随包类型声明。
 日志回调的 traceId 与参数类型和真实 producer 一致，使公共调用方无需按发行版本分支。

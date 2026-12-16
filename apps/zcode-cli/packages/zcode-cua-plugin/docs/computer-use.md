@@ -15,6 +15,8 @@ purpose-built skill, connector, API or CLI when one can complete the task.
 - Main agent only. Never delegate Computer Use to a subagent.
 - Use only the APIs described here.
 
+For ZkaliCode, read the Windows section first. Its capability limits take precedence.
+
 ## Bootstrap every call
 
 `mcp__node_repl__js` creates a fresh Worker per call. JavaScript globals, imports,
@@ -248,72 +250,27 @@ picture for you.
 
 ## Windows
 
-A capture is always scoped to one window of one app, so a multi-window app needs
-you to say which window. `list_windows` returns one row per window, in the app's
-own window order:
+ZkaliCode uses native UI Automation for the one window selected by the user.
+The Windows limits below override all generic SDK examples in this reference.
 
-- `window_id` — stable integer. Pass it back inside `app_ref` to address that
-  window.
-- `title` — the window title; `""` or `null` for a window that carries none.
-  `""` means the window has an `AXTitle` that is empty — a Qt or custom-drawn
-  panel typically looks like this. `null` means the title could not be read at
-  all, which happens both for an AX window whose `AXTitle` read fails and for a
-  row the broker merged in from CoreGraphics, so it does not tell the two apart.
-  Use `subrole` for that distinction.
-- `subrole` — the window's `AXSubrole`, present only on a real AX window. A row
-  merged in from CoreGraphics (a WindowServer surface the accessibility tree does
-  not expose) has no `subrole` at all, so the field's presence is what separates
-  "a window you can bind and operate" from "a leftover surface". Its own value
-  discriminates weakly: a survey of 34 windows across 30 apps found 31 of them
-  reporting `AXStandardWindow`, with `AXDialog` the only other value that carried
-  information. macOS only.
-- `text_preview` — a content sample for a window with no usable title: the first
-  few strings found inside it, joined and truncated. **Never an identifier.** The
-  order comes from the accessibility child order, which is creation order and
-  carries no semantic guarantee — in the same app a dialog yields its heading
-  while a main window yields toolbar noise. It is collected only when `title` is
-  empty, omitted when nothing could be collected, and it can contain whatever the
-  window displays, including the user's own data. Read it as a hint for choosing
-  which window to observe, then confirm by observing that window. macOS only.
-- `bounds` — `[x, y, width, height]` in global screen points. Diagnostic only:
-  these must never be copied into a coordinate target.
-- `main` — the app's AX main window. `focused` — the app's AX focused (key)
-  window. Neither one means the app is the system-frontmost application;
-  `listApps()` reports that as `active`.
-- `onscreen` — `false` marks a window CoreGraphics still owns after the app closed
-  its real windows. That row is neither user-visible nor operable, so skip it when
-  choosing a target. It carries a different meaning from occluded or minimized,
-  both of which stay operable and stay `true`.
-- `index` — the row's position in this response, not an element index and not a
-  window id.
-
-Bind a window and every call in that cell stays on it:
-
-```js
-const app = await agent.computerUse.getApp({ pid: 23192, window_id: 27367 });
-await app.getAXState();
-```
-
-`agent.computerUse.getWindow(target, windowId)` binds the same way and reads
-better when the target is a name. Either form throws `STALE_STATE` when that
-window cannot be resolved, instead of quietly capturing a different one.
-
-Without a `window_id` the app's main/key window is captured, and that resolution
-runs again on **every** observation. A modal that opened since the last
-observation therefore becomes the captured window. Element indices are
-per-window and are renumbered by each observation, so an index taken before the
-window changed can address an unrelated control afterwards.
-
-So when an action fails unexpectedly, or the tree reads like a different part of
-the app, check the observation's `window` block first: a modal dialog appears
-there as the captured window. Read its contents, then decide. Dismiss it only
-when it is not the intended target — press Escape, or use the dialog's own cancel
-control — and observe again afterwards. When the dialog *is* the task, act on it.
-Judging "my previous action worked" from a tree that turns out to be the dialog's
-is the specific mistake this section exists to prevent: the element you were
-looking for is absent because you are reading a different window, not because
-the action removed it.
-
+- Only listApps, list_windows and requestAccess are available before observation.
+  The picker asks for read-only access, with separate control and screenshot options.
+  An active selection lasts up to five minutes, including selection time.
+- Bind by the PID from listApps. Use getAXState before each action. Elements are
+  scoped to this window and observation. A full state may be truncated for large
+  trees. A missing control is never a reason to switch to global input.
+- Use setValue with a string of at most 8192 UTF-16 units. Plain paste and typeText
+  work only in an empty, focused ValuePattern editor. Use a single left click,
+  a supported secondary action, or scroll one to five pages on a scrollable control.
+  Read the state again and verify the effect. An uncertain dispatch must never
+  be replayed automatically.
+- A PNG is optional. Coordinates target controls present in its matching UIA tree.
+  Capture is withheld for identified password fields, incomplete trees, unavailable
+  surfaces and large images. No global keys, arbitrary input events, drag, text
+  ranges, rich clipboard, app launch or automatic window switching.
+- Stop immediately on denial. Use agent.computerUse.stop() after the task. Never
+  automate the consent dialog. Outside local Windows desktop sessions this build
+  provides no native runtime.
 
 ## Workflow
 

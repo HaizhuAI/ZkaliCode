@@ -99,8 +99,10 @@ async function sendCuaBrokerRequest(
     socket.once("connect", () => {
       socket.write(`${JSON.stringify({ id, token: broker.token, ...request })}\n`);
     });
+    // 观察树中的中文同样可能跨响应分片。
+    socket.setEncoding("utf8");
     socket.on("data", (chunk) => {
-      buffer += chunk.toString("utf8");
+      buffer += chunk;
       if (Buffer.byteLength(buffer) > MAX_RESPONSE_BYTES) {
         finish(new Error("Computer Use broker response exceeded the 32 MiB limit"));
         return;

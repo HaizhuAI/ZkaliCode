@@ -670,7 +670,7 @@ import {
   resolveStableCuaWinRecipe,
 } from "#src/cua-permission-broker/stableCuaTransport.js";
 import { HELPER_APP_NAME } from "@zcode/zcode-cua/broker/helperConstants";
-import { resolveBrokerSocketPath } from "@zcode/zcode-cua/broker/socketPath";
+import { resolveBrokerSocketPath, ZKALI_WINDOWS_UIA } from "@zcode/zcode-cua/broker/socketPath";
 import {
   DEFAULT_ZCODE_MODEL_CONTEXT_BUDGET_STRATEGY,
   ZCODE_JWT_INVALID_BROADCAST_CHANNEL,
@@ -688,6 +688,7 @@ import {
   type BrowserBackendDescriptor,
   type BrowserClientMode,
   type BrowserCommand,
+  isRemoteWorkspaceIdentity,
   isZCodeCuaMcpCommand,
   isZCodeCuaMcpPackageArg,
   isZCodeCuaInternalFeatureEnabled,
@@ -2587,6 +2588,13 @@ export function createLocalServices(options: {
               ...recipe,
               hostPid: process.pid,
             });
+          } else if (
+            options?.serviceAuthorityMode === "desktop-local" &&
+            !isRemoteWorkspaceIdentity(context.workspaceIdentity?.trim() ?? "") &&
+            isZCodeCuaInternalFeatureEnabled(process.env)
+          ) {
+            // 公开发行包没有私有 Helper。只允许本地桌面通过官方插件启动选窗流程。
+            cuaProductHelperEnv[BROKER_SOCKET_ENV] = ZKALI_WINDOWS_UIA;
           } else {
             cuaProductHelperEnv = {
               [BROKER_UNAVAILABLE_ENV]:

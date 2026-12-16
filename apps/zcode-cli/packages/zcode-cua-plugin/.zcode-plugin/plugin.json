@@ -1,7 +1,7 @@
 {
   "name": "computer-use",
-  "version": "0.6.6",
-  "description": "Computer Use: automate desktop apps with mouse, keyboard, and UI element control.",
+  "version": "0.6.7",
+  "description": "Share one local Windows application window with the agent. Reading, controls and screenshots have separate permissions.",
   "author": {
     "name": "Z.ai"
   },

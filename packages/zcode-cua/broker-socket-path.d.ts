@@ -8,3 +8,4 @@ export declare function resolveBrokerSocketPath(options?: {
   dir?: string;
   env?: Record<string, string | undefined>;
 }): string;
+export declare const ZKALI_WINDOWS_UIA = "zkali-windows-uia";
