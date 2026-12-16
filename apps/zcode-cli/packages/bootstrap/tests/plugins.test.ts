@@ -8,7 +8,7 @@ import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createConfig } from "@zcode/adapters/config";
+import { createConfig, normalizePluginConfigPathForComparison } from "@zcode/adapters/config";
 import { DEFAULT_ENABLED_OFFICIAL_PLUGIN_IDS } from "@zcode/shared";
 import { ZCODE_PLUGIN_HOST_COMMAND } from "@zcode/contracts";
 import type { Logger, PluginDiscoverRequest } from "@zcode/contracts";
@@ -765,7 +765,8 @@ describe("ZCode plugins", () => {
             id: "zcode-plugins-official",
             isOfficial: true,
             name: "zcode-plugins-official",
-            pluginCount: 16,
+            // 原 16 个公开插件加上 Zkali，内部共享宿主仍不对外列出。
+            pluginCount: 17,
             source: {
               source: "url",
               url: "https://cdn-zcode.z.ai/zcode/official-plugin/marketplace.json",
@@ -1908,7 +1909,7 @@ describe("ZCode plugins", () => {
         join(targetRoot, ".zcode-plugin", "plugin.json"),
         JSON.stringify({ name: "skill-creator" }),
       );
-      await writeTestFile(join(targetRoot, "hooks", "run-hook.cmd"), "#!/usr/bin/env bash\n");
+      await writeTestFile(join(targetRoot, "hooks", "run-hook.cmd"), "old hook\n");
       await writeTestFile(
         join(targetRoot, ".zcode-plugin-seed.json"),
         JSON.stringify({
@@ -1924,7 +1925,13 @@ describe("ZCode plugins", () => {
       process.argv[1] = join(entryRoot, "zcode.cjs");
       await resolveOfficialPluginRoots({ storageRoot: pluginStorageRoot });
 
-      expect((await stat(join(targetRoot, "hooks", "run-hook.cmd"))).mode & 0o111).not.toBe(0);
+      // Windows 不保留 POSIX 执行位。所有平台核对旧脚本被替换，并按源文件比较执行位。
+      const original = join(pluginRoot, "hooks", "run-hook.cmd");
+      const restored = join(targetRoot, "hooks", "run-hook.cmd");
+      expect(await readFile(restored, "utf8")).toBe(await readFile(original, "utf8"));
+      const executable = (await stat(original)).mode & 0o111;
+      if (process.platform !== "win32") expect(executable).not.toBe(0);
+      expect((await stat(restored)).mode & 0o111).toBe(executable);
     } finally {
       process.argv[1] = originalEntrypoint;
       await rm(root, { force: true, recursive: true });
@@ -2281,11 +2288,10 @@ describe("ZCode plugins", () => {
       expect(workspaceConfig.plugins?.enabledPlugins?.[pluginId]).toBe(true);
       expect(workspaceConfig.plugins?.options?.[pluginId]?.token).toBeUndefined();
       expect(workspaceConfig.plugins?.options?.[pluginId]?.region).toBeUndefined();
-      expect(
-        JSON.parse(await readFile(join(root, "plugin-secrets.json"), "utf8")).workspaces[root][
-          pluginId
-        ],
-      ).toEqual({ region: "eu-west-1" });
+      // 持久化键按平台规范化。Windows 的大小写与反斜杠不能直接作为索引。
+      const workspaceKey = normalizePluginConfigPathForComparison(root);
+      const stored = JSON.parse(await readFile(join(root, "plugin-secrets.json"), "utf8"));
+      expect(stored.workspaces[workspaceKey][pluginId]).toEqual({ region: "eu-west-1" });
     } finally {
       await rm(root, { force: true, recursive: true });
     }
@@ -2711,7 +2717,7 @@ describe("ZCode plugins", () => {
       expect(
         overview.marketplaces.find((marketplace) => marketplace.id === "zcode-plugins-official"),
       ).toMatchObject({
-        pluginCount: 16,
+        pluginCount: 17,
         source: {
           source: "url",
           url: "https://cdn-zcode.z.ai/zcode/official-plugin/marketplace.json",

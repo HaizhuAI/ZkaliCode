@@ -37,6 +37,15 @@
 
 发布相关回归包含 47 项 Node 测试和 9 个规格中的 44 项工程测试。工程测试首次 43 项通过，剩余 1 项因 Windows 路径分隔符与断言不一致失败。仅统一该测试断言的分隔符后，44 项全部通过。本次未运行整个 182 个规格的工程测试集合。
 
+## Windows 安装包复验
+
+GitHub Actions [49758993316](https://github.com/HaizhuAI/ZkaliCode/actions/runs/49758993316) 构建提交 b5808ca6，后续仅更新测试与报告。Windows x64 安装包大小 206,354,671 字节，SHA-512 与 latest.yml 一致，SHA-256 为 `6c64cae711f2bf07504b6f337b1736cdda40631f38853cb0ca2082fb98b5ca05`。
+
+- 提取安装包后，核实桌面程序版本 4.0.8.0、All In 1.5.0、MCP 宿主 UIA 模块、插件 SDK 和使用说明。用包内 CLI 的插件宿主入口加载包内 server.js，通过独立 Worker 作两轮选窗、写入、状态及图像回读。
+- 使用包内网关、CLI 和插件重复上述受限动作测试，deepseek-v4.1-flash 三轮通过，20.052 秒。
+- 使用隔离配置启动解包后的 Electron 桌面。51 个启动采样中未发现旧标志，1280 和 720 像素宽度下工作区均有编辑器，无横向溢出。模拟服务的模型探测和配置同步通过，旧目录的哨兵文件未变动。
+- 插件 bootstrap 扩展测试首次遇到默认五秒超时、路径分隔符、Windows 工作区键与 POSIX 执行位差异，另有两处插件数仍按加入 Zkali 前的 16 项断言。复测使用现有 17 个公开插件的清单，比较真实脚本内容和源文件执行位。仅这次测试命令设置 --testTimeout=60000，未改产品超时。四个测试文件共 79 项通过。
+
 ## 复测
 
 在已安装依赖的仓库根目录运行。真实窗口测试需要交互式 Windows 桌面、Windows PowerShell 5.1、.NET Framework 和允许编译本地静态代码的系统策略。
@@ -45,6 +54,7 @@
 node --test scripts/test/zkali-computer-use.test.mjs
 pnpm exec vitest run --config packages/zcode-cua/vitest.config.ts
 pnpm --dir apps/zcode-cli/packages/node-repl-host test
+pnpm --dir apps/zcode-cli/packages/bootstrap exec vitest run tests/plugin-runtime-features.test.ts tests/official-plugin-cache-fs.test.ts tests/official-plugin-runtime.test.ts tests/plugins.test.ts --testTimeout=60000
 node apps/zcode-cli/packages/node-repl-host/scripts/build.mjs
 node scripts/check-computer-use-windows.mjs --live
 ~~~
