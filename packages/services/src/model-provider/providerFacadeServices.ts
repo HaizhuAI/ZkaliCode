@@ -15,6 +15,7 @@ import {
   type ProviderSettingsView,
   type ResolveModelConfigInput,
   type SavePersonalModelDraftInput,
+  sameProviderDiscoveryConnection,
 } from "@zcode/provider";
 import { createServiceDescriptor } from "../descriptors.js";
 import type { ModelConnectivityResult } from "@zcode/shared";
@@ -64,7 +65,7 @@ export interface IProviderSettingsService {
     modelId: ModelId,
     enabled: boolean,
   ): Promise<ProviderSettingsView>;
-  discoverModels(providerId: ProviderId): Promise<string[]>;
+  discoverAndImportModels(providerId: ProviderId): Promise<{ view: ProviderSettingsView; imported: number }>;
   /** 测试已经保存并进入目标 Environment Registry 的正式 Model。 */
   testModelConnectivity(
     input: ProviderSettingsConnectivityRequest,
@@ -111,6 +112,7 @@ export function createProviderSettingsService(
   facade: ProviderSettingsFacade,
   ensureReady: () => Promise<void> = async () => {},
   testConnectivity?: ProviderSettingsConnectivityTester,
+  fetchCatalog?: typeof fetch,
 ): IProviderSettingsService {
   return {
     onDidChange: toEvent((listener) => facade.onDidChange(listener)),
@@ -166,8 +168,9 @@ export function createProviderSettingsService(
       await ensureReady();
       return facade.setPersonalModelEnabled(providerId, modelId, enabled);
     },
-    discoverModels: async (providerId) => {
+    discoverAndImportModels: async (providerId) => {
       await ensureReady();
+      if (!fetchCatalog) throw new Error("Model catalog transport is unavailable.");
       await facade.waitForProviderOperations(providerId);
       const provider = facade.getView().providers.find((item) => item.providerId === providerId);
       if (
@@ -177,7 +180,27 @@ export function createProviderSettingsService(
       ) {
         throw new Error("This provider cannot discover models.");
       }
-      return discoverProviderModelIds(provider.effectiveConfig);
+      const expectedConnection = {
+        enabled: provider.enabled,
+        api: provider.effectiveConfig.api,
+        access: provider.effectiveConfig.access,
+      };
+      const discovered = await discoverProviderModelIds(provider.effectiveConfig, fetchCatalog);
+      await facade.waitForProviderOperations(providerId);
+      const current = facade.getView().providers.find((item) => item.providerId === providerId);
+      if (!sameProviderDiscoveryConnection(current, expectedConnection)) {
+        throw new Error("Provider connection changed during model discovery. Retry discovery.");
+      }
+      const existing = new Set(current?.models.map((model) => model.modelId) ?? []);
+      let view = facade.getView();
+      let imported = 0;
+      for (const modelId of discovered) {
+        if (existing.has(modelId)) continue;
+        view = await facade.addPersonalModel(providerId, modelId, {}, true, expectedConnection);
+        existing.add(modelId);
+        imported++;
+      }
+      return { view, imported };
     },
     testModelConnectivity: async (input) => {
       await ensureReady();
@@ -365,7 +388,7 @@ export function parseDiscoveredModelIds(payload: unknown): string[] {
 
 export async function discoverProviderModelIds(
   config: ProviderConfigObject,
-  fetchCatalog: typeof fetch = fetch,
+  fetchCatalog: typeof fetch,
 ): Promise<string[]> {
   const url = modelCatalogUrl(config);
   const apiKey =

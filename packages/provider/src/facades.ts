@@ -204,6 +204,23 @@ export interface ModelSelectionView extends Partial<EffectiveModelSelectionResul
   readonly preferredSelection?: ModelSelection;
 }
 
+export interface ProviderDiscoveryConnectionVersion {
+  readonly enabled: boolean;
+  readonly api: ProviderConfigObject["api"];
+  readonly access: ProviderConfigObject["access"];
+}
+
+export function sameProviderDiscoveryConnection(
+  provider: ProviderSettingsProviderView | undefined,
+  expected: ProviderDiscoveryConnectionVersion,
+): boolean {
+  return Boolean(
+    provider?.enabled === expected.enabled &&
+      JSON.stringify(provider.effectiveConfig.api) === JSON.stringify(expected.api) &&
+      JSON.stringify(provider.effectiveConfig.access) === JSON.stringify(expected.access),
+  );
+}
+
 export class ProviderSettingsFacade {
   readonly #source: ProviderRegistryFacadeSource;
   readonly #mutations?: ProviderSettingsMutationTarget;
@@ -360,16 +377,23 @@ export class ProviderSettingsFacade {
     modelId: ModelId,
     config: ModelConfigObject,
     useRecommendedConfig?: boolean,
+    expectedConnection?: ProviderDiscoveryConnectionVersion,
   ): Promise<ProviderSettingsView> {
-    return this.#mutateProvider(providerId, "add-model", (target) =>
-      target.addPersonalModel(
+    return this.#mutateProvider(providerId, "add-model", (target) => {
+      if (expectedConnection) {
+        const current = this.getView().providers.find((item) => item.providerId === providerId);
+        if (!sameProviderDiscoveryConnection(current, expectedConnection)) {
+          throw new Error("Provider connection changed during model discovery. Retry discovery.");
+        }
+      }
+      return target.addPersonalModel(
         providerId,
         modelId,
         parseModelConfig(config),
         this.#modelMembership(providerId),
         useRecommendedConfig,
-      ),
-    );
+      );
+    });
   }
 
   renamePersonalModel(
