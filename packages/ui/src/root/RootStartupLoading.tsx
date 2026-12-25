@@ -50,7 +50,7 @@ export function ZCodeStartupLogoBadge({
     >
       <ZkaliCodeLogo
         size={size === "titlebar" ? 14 : 44}
-        className={animated && size === "default" ? "animate-pulse" : undefined}
+        className={animated && size === "default" ? "motion-safe:animate-pulse" : undefined}
       />
     </div>
   );

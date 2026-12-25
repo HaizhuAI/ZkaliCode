@@ -3890,6 +3890,8 @@ const zhCN: Record<string, string> = {
   "settings.keepAwakeWhileRunning": "保持电脑运行",
   "settings.keepAwakeWhileRunningDescription":
     "打开后阻止系统因空闲进入休眠（仍可手动睡眠/合盖休眠）。桌面端全局生效。",
+  "conversation.showReasoning": "显示思考过程",
+  "conversation.hideReasoning": "隐藏思考过程",
   "settings.messageStreamShowReasoning": "显示思考过程",
   "settings.messageStreamShowReasoningDescription":
     "在消息流中展示完整的模型思考内容；关闭时每轮仍展示第一次思考。",
@@ -5046,6 +5048,9 @@ const zhCN: Record<string, string> = {
     "根据模型 ID、Base URL 和 API 格式，为您智能匹配推荐配置。zkali 会持续更新推荐配置，并自动同步给您。\n如果手动修改某项配置，该项将转为手动管理，不再跟随推荐更新；其他配置仍由智能配置管理。",
   "settings.modelProvider.modelDefaultsLoaded": "已匹配到智能配置",
   "settings.modelProvider.modelConfigIncomplete": "模型配置不完整",
+  "settings.modelProvider.discoverModels": "探测并导入模型",
+  "settings.modelProvider.discoveryImported": "已导入 {count} 个新模型",
+  "settings.modelProvider.discoveryFailed": "模型探测失败，请检查接口地址与密钥。",
   "settings.modelProvider.models": "模型列表",
   "settings.modelProvider.modelsEmpty": "当前没有配置模型，添加模型后可在聊天中使用。",
   "settings.modelProvider.addModel": "添加模型",

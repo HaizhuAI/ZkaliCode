@@ -3794,6 +3794,8 @@ const jaJP: Record<string, string> = {
   "settings.keepAwakeWhileRunning": "コンピューターを稼働させ続ける",
   "settings.keepAwakeWhileRunningDescription":
     "アイドル状態によるシステムのスリープを防ぎます。手動やふたを閉じることでのスリープは引き続き可能です。デスクトップのみ。",
+  "conversation.showReasoning": "推論を表示",
+  "conversation.hideReasoning": "推論を非表示",
   "settings.messageStreamShowReasoning": "推論を表示",
   "settings.messageStreamShowReasoningDescription":
     "メッセージストリームに推論の全文を表示します。オフの場合も、各ターンの最初の推論項目は表示されます。",
@@ -4966,6 +4968,9 @@ const jaJP: Record<string, string> = {
     "モデル ID、Base URL、API 形式をもとに推奨構成を照合します。ZCode は推奨構成を継続的に更新し、自動的に同期します。\n設定を手動で変更すると、その設定は手動管理となり、推奨構成の更新に追従しなくなります。その他の設定は引き続きスマート構成で管理されます。",
   "settings.modelProvider.modelDefaultsLoaded": "このモデルのスマート構成が適用されました",
   "settings.modelProvider.modelConfigIncomplete": "モデルの構成が不完全です",
+  "settings.modelProvider.discoverModels": "モデルを検出して追加",
+  "settings.modelProvider.discoveryImported": "{count} 件の新しいモデルを追加しました",
+  "settings.modelProvider.discoveryFailed": "モデルを検出できませんでした。API の URL とキーを確認してください。",
   "settings.modelProvider.models": "モデル一覧",
   "settings.modelProvider.modelsEmpty":
     "モデルが構成されていません。モデルを追加すると、チャットで使用できます。",

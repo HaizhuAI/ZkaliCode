@@ -2195,7 +2195,8 @@ export function SessionPane({
       workspacePath,
     ],
   );
-  const { settings: sharedSettings } = useSettings();
+  const { settings: sharedSettings, update: updateSharedSettings } = useSettings();
+  const [reasoningTogglePending, setReasoningTogglePending] = useState(false);
   const readPlanIdentitySnapshot = usePlanIdentitySnapshot(
     sharedSettings?.providerFamilyDomain,
     sharedSettings?.providerFamilyDomain
@@ -2206,6 +2207,17 @@ export function SessionPane({
   const appFollowupMode = resolveAppFollowupMode(sharedSettings);
   const messageStreamShowReasoning = sharedSettings?.messageStreamShowReasoning ?? true;
   const messageStreamShowTodos = sharedSettings?.messageStreamShowTodos ?? false;
+  const handleToggleReasoning = useCallback(async () => {
+    if (!sharedSettings || reasoningTogglePending) return;
+    setReasoningTogglePending(true);
+    try {
+      await updateSharedSettings({ messageStreamShowReasoning: !messageStreamShowReasoning });
+    } catch (error) {
+      logger.warn("[SessionPane] 更新思考过程显示失败", error);
+    } finally {
+      setReasoningTogglePending(false);
+    }
+  }, [messageStreamShowReasoning, reasoningTogglePending, sharedSettings, updateSharedSettings]);
   const snapshotSessionId = snapshot?.sessionId ?? null;
   const snapshotFollowupMode = snapshot?.config.followupMode ?? null;
   const snapshotRevision = snapshot?.revision ?? null;
@@ -6756,6 +6768,9 @@ export function SessionPane({
           title={snapshot?.meta.title ?? ""}
           onClosePane={onClosePane}
           workspaceBadge={workspaceBadge}
+          showReasoning={messageStreamShowReasoning}
+          onToggleReasoning={sharedSettings ? () => void handleToggleReasoning() : undefined}
+          reasoningToggleDisabled={reasoningTogglePending}
         />
 
         <div

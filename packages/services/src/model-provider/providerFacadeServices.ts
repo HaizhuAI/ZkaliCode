@@ -64,6 +64,7 @@ export interface IProviderSettingsService {
     modelId: ModelId,
     enabled: boolean,
   ): Promise<ProviderSettingsView>;
+  discoverModels(providerId: ProviderId): Promise<string[]>;
   /** 测试已经保存并进入目标 Environment Registry 的正式 Model。 */
   testModelConnectivity(
     input: ProviderSettingsConnectivityRequest,
@@ -164,6 +165,19 @@ export function createProviderSettingsService(
     setPersonalModelEnabled: async (providerId, modelId, enabled) => {
       await ensureReady();
       return facade.setPersonalModelEnabled(providerId, modelId, enabled);
+    },
+    discoverModels: async (providerId) => {
+      await ensureReady();
+      await facade.waitForProviderOperations(providerId);
+      const provider = facade.getView().providers.find((item) => item.providerId === providerId);
+      if (
+        !provider ||
+        !provider.enabled ||
+        provider.effectiveConfig.access?.type === "zhipu-account"
+      ) {
+        throw new Error("This provider cannot discover models.");
+      }
+      return discoverProviderModelIds(provider.effectiveConfig);
     },
     testModelConnectivity: async (input) => {
       await ensureReady();
@@ -268,4 +282,137 @@ function toEvent<T>(subscribe: (listener: (event: T) => void) => () => void): Ev
     const dispose = subscribe(listener);
     return { dispose };
   };
+}
+
+const MAX_CATALOG_BYTES = 1024 * 1024;
+const MAX_MODELS = 200;
+const DISCOVERY_TIMEOUT_MS = 15_000;
+
+class CatalogError extends Error {}
+
+export function modelCatalogUrl(config: ProviderConfigObject): URL {
+  const base = config.api?.baseUrl;
+  if (!base || !config.api?.type)
+    throw new CatalogError("Model API endpoint is not configured.");
+  let url: URL;
+  try {
+    url = new URL(base);
+  } catch {
+    throw new CatalogError("Model API endpoint is invalid.");
+  }
+  if (
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash ||
+    (url.protocol !== "https:" &&
+      !(
+        url.protocol === "http:" &&
+        ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)
+      ))
+  )
+    throw new CatalogError(
+      "Model API endpoint must use HTTPS or local loopback HTTP.",
+    );
+  const path = url.pathname
+    .replace(/\/+$/, "")
+    .replace(/\/(?:chat\/completions|responses|messages)$/u, "");
+  url.pathname =
+    config.api.type === "anthropic-messages" && !path.endsWith("/v1")
+      ? `${path}/v1/models`
+      : `${path}/models`;
+  return url;
+}
+
+export function parseDiscoveredModelIds(payload: unknown): string[] {
+  if (!payload || typeof payload !== "object")
+    throw new CatalogError("Invalid model catalog.");
+  const record = payload as Record<string, unknown>;
+  if (record.error) throw new CatalogError("Model catalog request failed.");
+  const entries = record.data ?? record.models;
+  if (!Array.isArray(entries)) throw new CatalogError("Invalid model catalog.");
+  const ids = new Set<string>();
+  for (const item of entries) {
+    if (
+      item &&
+      typeof item === "object" &&
+      ((item as Record<string, unknown>).disabled === true ||
+        (item as Record<string, unknown>).enabled === false ||
+        (item as Record<string, unknown>).available === false)
+    )
+      continue;
+    const raw =
+      typeof item === "string" ? item : (item as { id?: unknown } | null)?.id;
+    if (typeof raw !== "string") continue;
+    const id = raw.trim();
+    if (
+      !id ||
+      id.length > 256 ||
+      /[\s?#\\]/u.test(id) ||
+      [...id].some((char) => char.charCodeAt(0) < 32) ||
+      id.startsWith("-")
+    )
+      continue;
+    ids.add(id);
+    if (ids.size >= MAX_MODELS) break;
+  }
+  if (!ids.size)
+    throw new CatalogError(
+      "No available models were found. Add a model manually if this API has no catalog.",
+    );
+  return [...ids];
+}
+
+export async function discoverProviderModelIds(
+  config: ProviderConfigObject,
+  fetchCatalog: typeof fetch = fetch,
+): Promise<string[]> {
+  const url = modelCatalogUrl(config);
+  const apiKey =
+    config.access && "apiKey" in config.access
+      ? config.access.apiKey
+      : undefined;
+  if (!apiKey) throw new CatalogError("Save an API key before discovering models.");
+  const headers: Record<string, string> =
+    config.api?.type === "anthropic-messages"
+      ? { ...config.api?.headers, "x-api-key": apiKey, "anthropic-version": "2023-06-01" }
+      : { ...config.api?.headers, authorization: `Bearer ${apiKey}` };
+  let response: Response;
+  try {
+    response = await fetchCatalog(url, {
+      method: "GET",
+      headers,
+      redirect: "error",
+      signal: AbortSignal.timeout(DISCOVERY_TIMEOUT_MS),
+    });
+    if (!response.ok)
+      throw new CatalogError(`Model catalog returned HTTP ${response.status}.`);
+    const reader = response.body?.getReader();
+    if (!reader) throw new CatalogError("Model catalog is empty.");
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        size += value.byteLength;
+        if (size > MAX_CATALOG_BYTES)
+          throw new CatalogError("Model catalog is too large.");
+        chunks.push(value);
+      }
+    } finally {
+      await reader.cancel().catch(() => undefined);
+    }
+    const bytes = new Uint8Array(size);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return parseDiscoveredModelIds(JSON.parse(new TextDecoder().decode(bytes)));
+  } catch (error) {
+    if (error instanceof SyntaxError) throw new CatalogError("Invalid model catalog.");
+    if (error instanceof CatalogError) throw error;
+    throw new CatalogError("Could not reach the model catalog.");
+  }
 }

@@ -141,6 +141,7 @@ export function InlineEditableProviderCard({
   provider,
   onSave,
   onAddPersonalModel,
+  onDiscoverModels,
   onSavePersonalModelDraft,
   onSetPersonalModelEnabled,
   onDeletePersonalModel,
@@ -164,6 +165,7 @@ export function InlineEditableProviderCard({
     config: ProviderSettingsFormModel["personalConfig"],
     useRecommendedConfig?: boolean,
   ) => Promise<unknown>;
+  onDiscoverModels?: (providerId: string) => Promise<number>;
   onSavePersonalModelDraft?: (input: SavePersonalModelDraftInput) => Promise<unknown>;
   onSetPersonalModelEnabled?: (
     providerId: string,
@@ -629,6 +631,12 @@ export function InlineEditableProviderCard({
     [commitPendingDraft, onTestModel, provider.providerId],
   );
 
+  const handleDiscoverModels = useCallback(async (): Promise<number> => {
+    if (!onDiscoverModels) return 0;
+    await commitPendingDraft("model-discovery");
+    return onDiscoverModels(provider.providerId);
+  }, [commitPendingDraft, onDiscoverModels, provider.providerId]);
+
   const handleModelCommit = useCallback(
     async (
       originalModelId: string,
@@ -851,6 +859,7 @@ export function InlineEditableProviderCard({
           onModelEnabledChange={handleModelEnabledChange}
           onDeleteModel={handleDeleteModel}
           onAddModel={handleAddModel}
+          onDiscoverModels={onDiscoverModels ? handleDiscoverModels : undefined}
           onReorderModelIds={onReorderModelIds ? handleReorderModelIds : undefined}
           settingsRevision={settingsRevision ?? 0}
         />

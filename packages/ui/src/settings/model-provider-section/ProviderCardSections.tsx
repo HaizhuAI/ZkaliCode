@@ -21,7 +21,7 @@ import {
   TID_MODEL_PROVIDER_NAME_INPUT,
   testId,
 } from "@zcode/shared/test-ids";
-import { InfoIcon, LockKeyholeIcon, Plus, Pencil, Trash2, MoreHorizontal } from "lucide-react";
+import { InfoIcon, LockKeyholeIcon, Plus, Pencil, Trash2, MoreHorizontal, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button.js";
 import { Input } from "@/components/ui/input.js";
 import {
@@ -358,6 +358,7 @@ export function ProviderModelsSection({
   onModelEnabledChange,
   onDeleteModel,
   onAddModel,
+  onDiscoverModels,
   onReorderModelIds,
   settingsRevision = 0,
 }: {
@@ -375,6 +376,7 @@ export function ProviderModelsSection({
   onDeleteModel: (modelId: string) => void;
   onModelEnabledChange?: (modelId: string, enabled: boolean) => void | Promise<void>;
   onAddModel: (model: ProviderSettingsFormModel) => void | Promise<void>;
+  onDiscoverModels?: () => Promise<number>;
   onReorderModelIds?: (modelIds: string[]) => void;
   settingsRevision?: number;
 }) {
@@ -382,6 +384,8 @@ export function ProviderModelsSection({
   const { providerSettingsService } = useServices();
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [addSaving, setAddSaving] = useState(false);
+  const [discovering, setDiscovering] = useState(false);
+  const [discoveryResult, setDiscoveryResult] = useState<string | null>(null);
   const addSavingRef = useRef(false);
   const [addCommitError, setAddCommitError] = useState<string | null>(null);
   const [addModel] = useState(createEmptyModel);
@@ -462,6 +466,25 @@ export function ProviderModelsSection({
       setAddSaving(false);
     }
   }, [editor, onAddModel]);
+  const discover = async () => {
+    if (!onDiscoverModels || discovering) return;
+    setDiscovering(true);
+    setDiscoveryResult(null);
+    try {
+      const count = await onDiscoverModels();
+      setDiscoveryResult(
+        intl.formatMessage({ id: "settings.modelProvider.discoveryImported" }, { count }),
+      );
+    } catch (error) {
+      setDiscoveryResult(
+        error instanceof Error
+          ? error.message
+          : intl.formatMessage({ id: "settings.modelProvider.discoveryFailed" }),
+      );
+    } finally {
+      setDiscovering(false);
+    }
+  };
   const addDraftErrorMessage = addDraftErrorField
     ? intl.formatMessage({
         id: `settings.modelProvider.modelMetadata.invalid.${addDraftErrorField}`,
@@ -474,18 +497,42 @@ export function ProviderModelsSection({
         <span className="text-ui-base text-foreground-subtle">
           {intl.formatMessage({ id: "settings.modelProvider.models" })}
         </span>
-        <Button
-          type="button"
-          variant="secondary"
-          size="default"
-          className="rounded-lg"
-          data-testid={TID_MODEL_PROVIDER_ADD_MODEL_BUTTON}
-          onClick={openAddDialog}
-        >
-          <Plus data-icon="inline-start" aria-hidden="true" />
-          {intl.formatMessage({ id: "settings.modelProvider.addModel" })}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {onDiscoverModels ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="default"
+              className="rounded-lg"
+              data-testid="model-provider-discover-models"
+              disabled={discovering || addSaving || !providerEnabled}
+              onClick={() => void discover()}
+            >
+              <RefreshCw
+                className={discovering ? "size-4 motion-safe:animate-spin" : "size-4"}
+                aria-hidden="true"
+              />
+              {intl.formatMessage({ id: "settings.modelProvider.discoverModels" })}
+            </Button>
+          ) : null}
+          <Button
+            type="button"
+            variant="secondary"
+            size="default"
+            className="rounded-lg"
+            data-testid={TID_MODEL_PROVIDER_ADD_MODEL_BUTTON}
+            onClick={openAddDialog}
+          >
+            <Plus data-icon="inline-start" aria-hidden="true" />
+            {intl.formatMessage({ id: "settings.modelProvider.addModel" })}
+          </Button>
+        </div>
       </div>
+      {discoveryResult ? (
+        <p role="status" className="mb-2 text-ui-sm text-foreground-subtle">
+          {discoveryResult}
+        </p>
+      ) : null}
       {models.length > 0 ? (
         <div className="overflow-hidden rounded-lg border border-input-border bg-input">
           <SortableProviderModelList

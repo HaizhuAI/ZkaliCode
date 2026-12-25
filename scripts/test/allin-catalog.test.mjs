@@ -69,6 +69,23 @@ test("All In validates model response, manual overrides, versioned paths and ena
   assert.equal((await call("/v1/chat/completions", {}, "POST", "incorrect")).status, 401);
 });
 
+test("Anthropic ingress rejects malformed blocks before dispatch", async (t) => {
+  const { call, fake } = await fixture(t);
+  await call("/admin/keys", { provider: "anthropic", keys: ["anthropic"] });
+  const valid = { model: "anthropic/claude-sonnet-4-6", messages: [{ role: "user", content: "hello" }] };
+  for (const malformed of [
+    { ...valid, system: { text: "not an array" } },
+    { ...valid, system: [null] },
+    { ...valid, messages: [{ role: "user", content: { type: "text", text: "hello" } }] },
+    { ...valid, messages: [{ role: "user", content: [null] }] },
+  ]) {
+    const response = await call("/v1/messages", malformed);
+    assert.equal(response.status, 400);
+    assert.equal(response.error.type, "invalid_request");
+  }
+  assert.equal(fake.bodies.length, 0);
+});
+
 test("presets require a configured endpoint and imported keys stay bound to that endpoint", async (t) => {
   const { call, baseUrl } = await fixture(t);
   for (const pid of ["agentmore", "wenxin_web", "meoo", "runable", "dangbei"]) {
