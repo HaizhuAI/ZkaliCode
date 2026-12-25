@@ -2195,7 +2195,10 @@ export function SessionPane({
       workspacePath,
     ],
   );
-  const { settings: sharedSettings, update: updateSharedSettings } = useSettings();
+  const { settings: sharedSettings } = useSettings();
+  const { settings: localDisplaySettings, update: updateLocalDisplaySettings } = useSettings({
+    services: baseWorkspaceServices,
+  });
   const [reasoningTogglePending, setReasoningTogglePending] = useState(false);
   const readPlanIdentitySnapshot = usePlanIdentitySnapshot(
     sharedSettings?.providerFamilyDomain,
@@ -2205,19 +2208,19 @@ export function SessionPane({
     baseWorkspaceServices.usageStatsService,
   );
   const appFollowupMode = resolveAppFollowupMode(sharedSettings);
-  const messageStreamShowReasoning = sharedSettings?.messageStreamShowReasoning ?? true;
+  const messageStreamShowReasoning = localDisplaySettings?.messageStreamShowReasoning ?? true;
   const messageStreamShowTodos = sharedSettings?.messageStreamShowTodos ?? false;
   const handleToggleReasoning = useCallback(async () => {
-    if (!sharedSettings || reasoningTogglePending) return;
+    if (!localDisplaySettings || reasoningTogglePending) return;
     setReasoningTogglePending(true);
     try {
-      await updateSharedSettings({ messageStreamShowReasoning: !messageStreamShowReasoning });
+      await updateLocalDisplaySettings({ messageStreamShowReasoning: !messageStreamShowReasoning });
     } catch (error) {
       logger.warn("[SessionPane] 更新思考过程显示失败", error);
     } finally {
       setReasoningTogglePending(false);
     }
-  }, [messageStreamShowReasoning, reasoningTogglePending, sharedSettings, updateSharedSettings]);
+  }, [messageStreamShowReasoning, reasoningTogglePending, localDisplaySettings, updateLocalDisplaySettings]);
   const snapshotSessionId = snapshot?.sessionId ?? null;
   const snapshotFollowupMode = snapshot?.config.followupMode ?? null;
   const snapshotRevision = snapshot?.revision ?? null;
@@ -6769,7 +6772,7 @@ export function SessionPane({
           onClosePane={onClosePane}
           workspaceBadge={workspaceBadge}
           showReasoning={messageStreamShowReasoning}
-          onToggleReasoning={sharedSettings ? () => void handleToggleReasoning() : undefined}
+          onToggleReasoning={localDisplaySettings ? () => void handleToggleReasoning() : undefined}
           reasoningToggleDisabled={reasoningTogglePending}
         />
 
