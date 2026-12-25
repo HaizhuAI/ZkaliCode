@@ -3767,6 +3767,8 @@ const ruRU: Record<string, string> = {
   "settings.keepAwakeWhileRunning": "Не давать компьютеру засыпать",
   "settings.keepAwakeWhileRunningDescription":
     "Предотвращает переход системы в сон из-за простоя. Перевести в сон вручную или закрыв крышку по-прежнему можно. Только для настольного приложения.",
+  "conversation.showReasoning": "Показать рассуждения",
+  "conversation.hideReasoning": "Скрыть рассуждения",
   "settings.messageStreamShowReasoning": "Показывать рассуждения",
   "settings.messageStreamShowReasoningDescription":
     "Показывать полные рассуждения в ленте сообщений. Если выключено, остаётся видимым первое рассуждение каждого хода.",
@@ -4951,11 +4953,11 @@ const ruRU: Record<string, string> = {
     "Подбирает рекомендуемую конфигурацию по ID модели, Base URL и формату API. ZCode постоянно обновляет рекомендации и автоматически синхронизирует их.\nЕсли вы вручную измените параметр, он перейдёт в ручное управление и перестанет следовать обновлениям рекомендаций; остальные параметры останутся под управлением умной настройки.",
   "settings.modelProvider.modelDefaultsLoaded": "Для этой модели подобрана умная настройка",
   "settings.modelProvider.modelConfigIncomplete": "Конфигурация модели неполная",
-  "settings.modelProvider.models": "Список моделей",
-  "settings.modelProvider.modelsEmpty":
   "settings.modelProvider.discoverModels": "Найти и добавить модели",
   "settings.modelProvider.discoveryImported": "Добавлено новых моделей: {count}",
   "settings.modelProvider.discoveryFailed": "Не удалось найти модели. Проверьте адрес API и ключ.",
+  "settings.modelProvider.models": "Список моделей",
+  "settings.modelProvider.modelsEmpty":
     "Модели не настроены. Добавьте модель, чтобы использовать её в чате.",
   "settings.modelProvider.addModel": "Добавить модель",
   "settings.modelProvider.modelId": "ID модели",

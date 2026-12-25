@@ -4165,6 +4165,8 @@ const enUS: Record<string, string> = {
   "settings.keepAwakeWhileRunning": "Keep computer running",
   "settings.keepAwakeWhileRunningDescription":
     "Prevent the system from sleeping due to idle. You can still sleep manually or by closing the lid. Desktop only.",
+  "conversation.showReasoning": "Show reasoning",
+  "conversation.hideReasoning": "Hide reasoning",
   "settings.messageStreamShowReasoning": "Show reasoning",
   "settings.messageStreamShowReasoningDescription":
     "Show full reasoning inside the message stream. When off, the first reasoning item in each turn remains visible.",
@@ -5402,11 +5404,11 @@ const enUS: Record<string, string> = {
     "Matches recommended configuration using the model ID, Base URL, and API format. zkali continually updates recommendations and automatically syncs them to you.\nWhen you manually change a setting, that setting becomes manually managed and stops following recommendation updates; other settings remain managed by smart configuration.",
   "settings.modelProvider.modelDefaultsLoaded": "Smart configuration matched for this model",
   "settings.modelProvider.modelConfigIncomplete": "Model configuration is incomplete",
-  "settings.modelProvider.models": "Model list",
-  "settings.modelProvider.modelsEmpty": "No models are configured. Add a model to use it in chat.",
   "settings.modelProvider.discoverModels": "Discover and import models",
   "settings.modelProvider.discoveryImported": "Imported {count} new models",
   "settings.modelProvider.discoveryFailed": "Model discovery failed. Check the endpoint and API key.",
+  "settings.modelProvider.models": "Model list",
+  "settings.modelProvider.modelsEmpty": "No models are configured. Add a model to use it in chat.",
   "settings.modelProvider.addModel": "Add model",
   "settings.modelProvider.modelId": "Model ID",
   "settings.modelProvider.modelDisplayName": "Display name",

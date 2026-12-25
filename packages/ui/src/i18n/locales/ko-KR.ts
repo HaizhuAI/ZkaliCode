@@ -3700,6 +3700,8 @@ const koKR: Record<string, string> = {
   "settings.keepAwakeWhileRunning": "컴퓨터 계속 실행",
   "settings.keepAwakeWhileRunningDescription":
     "유휴 상태로 인해 시스템이 절전 모드로 전환되지 않도록 합니다. 수동으로 또는 덮개를 닫아 절전 모드로 전환할 수는 있습니다. 데스크톱 전용입니다.",
+  "conversation.showReasoning": "추론 표시",
+  "conversation.hideReasoning": "추론 숨기기",
   "settings.messageStreamShowReasoning": "추론 표시",
   "settings.messageStreamShowReasoningDescription":
     "메시지 스트림에 전체 추론을 표시합니다. 끄면 각 턴의 첫 번째 추론 항목만 표시됩니다.",
@@ -4847,11 +4849,11 @@ const koKR: Record<string, string> = {
     "모델 ID, Base URL, API 형식을 기준으로 권장 구성을 매칭합니다. ZCode는 권장 구성을 지속적으로 업데이트하고 자동으로 동기화합니다.\n설정을 직접 변경하면 해당 설정은 수동 관리로 전환되어 권장 구성 업데이트를 더 이상 따르지 않으며, 나머지 설정은 계속 스마트 구성으로 관리됩니다.",
   "settings.modelProvider.modelDefaultsLoaded": "이 모델에 대한 스마트 구성이 매칭되었습니다",
   "settings.modelProvider.modelConfigIncomplete": "모델 구성이 완전하지 않습니다",
-  "settings.modelProvider.models": "모델 목록",
-  "settings.modelProvider.modelsEmpty":
   "settings.modelProvider.discoverModels": "모델 탐색 및 추가",
   "settings.modelProvider.discoveryImported": "새 모델 {count}개를 추가했습니다",
   "settings.modelProvider.discoveryFailed": "모델을 탐색하지 못했습니다. API 주소와 키를 확인하세요.",
+  "settings.modelProvider.models": "모델 목록",
+  "settings.modelProvider.modelsEmpty":
     "구성된 모델이 없습니다. 채팅에서 사용하려면 모델을 추가하세요.",
   "settings.modelProvider.addModel": "모델 추가",
   "settings.modelProvider.modelId": "모델 ID",

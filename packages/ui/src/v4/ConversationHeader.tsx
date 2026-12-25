@@ -4,7 +4,7 @@ import {
   TID_V4_SESSION_TITLE,
   TID_V4_SPLIT_CLOSE,
 } from "@zcode/shared/test-ids";
-import { XIcon } from "lucide-react";
+import { EyeIcon, EyeOffIcon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button.js";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
 import { runUserAction } from "@/lib/userActionTelemetry.js";
@@ -24,17 +24,28 @@ export interface ConversationHeaderProps {
   title: string;
   /** 关闭本窗格（仅非 primary pane 下发；关 pane ≠ 停 session）。 */
   onClosePane?: () => void;
+  showReasoning?: boolean;
+  onToggleReasoning?: () => void;
+  reasoningToggleDisabled?: boolean;
   /** 跨 workspace pane 的归属徽标（pane workspace ≠ shell 当前 workspace 时下发）。 */
   workspaceBadge?: PaneWorkspaceBadge;
 }
 
 /**
- * pane chrome：不占布局高度，只悬浮 workspace 徽标与关闭入口（拆分入口已下线）。
+ * pane chrome：不占布局高度，只悬浮 workspace 徽标、思考显示与关闭入口（拆分入口已下线）。
  * 保留 title data 节点，供 E2E 读取投影但不恢复旧横条。
  */
-function ConversationHeaderImpl({ title, onClosePane, workspaceBadge }: ConversationHeaderProps) {
+function ConversationHeaderImpl({
+  title,
+  onClosePane,
+  workspaceBadge,
+  showReasoning,
+  onToggleReasoning,
+  reasoningToggleDisabled,
+}: ConversationHeaderProps) {
   const { intl } = useZCodeIntl();
-  const hasFloatingActions = Boolean(workspaceBadge) || Boolean(onClosePane);
+  const hasFloatingActions =
+    Boolean(workspaceBadge) || Boolean(onClosePane) || Boolean(onToggleReasoning);
 
   return (
     <>
@@ -56,6 +67,26 @@ function ConversationHeaderImpl({ title, onClosePane, workspaceBadge }: Conversa
                 <span className="shrink-0">{intl.formatMessage({ id: "v4Pane.remote" })}</span>
               ) : null}
             </span>
+          ) : null}
+          {onToggleReasoning ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="icon-md"
+              data-testid="conversation-toggle-reasoning"
+              aria-pressed={showReasoning}
+              aria-label={intl.formatMessage({
+                id: showReasoning ? "conversation.hideReasoning" : "conversation.showReasoning",
+              })}
+              title={intl.formatMessage({
+                id: showReasoning ? "conversation.hideReasoning" : "conversation.showReasoning",
+              })}
+              disabled={reasoningToggleDisabled}
+              onClick={onToggleReasoning}
+              className="pointer-events-auto bg-[var(--color-popover)] shadow-md"
+            >
+              {showReasoning ? <EyeIcon className="size-4" /> : <EyeOffIcon className="size-4" />}
+            </Button>
           ) : null}
           {onClosePane ? (
             <Button
