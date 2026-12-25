@@ -4968,6 +4968,9 @@ const jaJP: Record<string, string> = {
   "settings.modelProvider.modelConfigIncomplete": "モデルの構成が不完全です",
   "settings.modelProvider.models": "モデル一覧",
   "settings.modelProvider.modelsEmpty":
+  "settings.modelProvider.discoverModels": "モデルを検出して追加",
+  "settings.modelProvider.discoveryImported": "{count} 件の新しいモデルを追加しました",
+  "settings.modelProvider.discoveryFailed": "モデルを検出できませんでした。API の URL とキーを確認してください。",
     "モデルが構成されていません。モデルを追加すると、チャットで使用できます。",
   "settings.modelProvider.addModel": "モデルを追加",
   "settings.modelProvider.modelId": "モデル ID",

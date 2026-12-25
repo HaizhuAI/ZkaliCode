@@ -110,6 +110,23 @@ export function useModelProviders(target: {
     [commitProviderSettingsView, providerSettingsService],
   );
 
+  const discoverAndImportModels = useCallback(async (providerId: string): Promise<number> => {
+    const discovered = await providerSettingsService.discoverModels(providerId);
+    const view = await providerSettingsService.getView();
+    const existing = new Set(
+      view.providers.find((provider) => provider.providerId === providerId)?.models.map((model) => model.modelId) ?? [],
+    );
+    let imported = 0;
+    for (const modelId of discovered) {
+      if (existing.has(modelId)) continue;
+      const updated = await providerSettingsService.addPersonalModel(providerId, modelId, {}, true);
+      commitProviderSettingsView(updated);
+      existing.add(modelId);
+      imported++;
+    }
+    return imported;
+  }, [commitProviderSettingsView, providerSettingsService]);
+
   const savePersonalModelDraft = useCallback(
     async (input: Parameters<typeof providerSettingsService.savePersonalModelDraft>[0]) => {
       const view = await providerSettingsService.savePersonalModelDraft(input);
@@ -237,6 +254,7 @@ export function useModelProviders(target: {
     saveProvider,
     createPersonalProvider,
     addPersonalModel,
+    discoverAndImportModels,
     savePersonalModelDraft,
     setPersonalModelEnabled,
     deletePersonalModel,

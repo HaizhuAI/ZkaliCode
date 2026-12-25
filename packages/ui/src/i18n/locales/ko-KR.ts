@@ -4849,6 +4849,9 @@ const koKR: Record<string, string> = {
   "settings.modelProvider.modelConfigIncomplete": "모델 구성이 완전하지 않습니다",
   "settings.modelProvider.models": "모델 목록",
   "settings.modelProvider.modelsEmpty":
+  "settings.modelProvider.discoverModels": "모델 탐색 및 추가",
+  "settings.modelProvider.discoveryImported": "새 모델 {count}개를 추가했습니다",
+  "settings.modelProvider.discoveryFailed": "모델을 탐색하지 못했습니다. API 주소와 키를 확인하세요.",
     "구성된 모델이 없습니다. 채팅에서 사용하려면 모델을 추가하세요.",
   "settings.modelProvider.addModel": "모델 추가",
   "settings.modelProvider.modelId": "모델 ID",

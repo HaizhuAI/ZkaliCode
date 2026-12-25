@@ -4953,6 +4953,9 @@ const ruRU: Record<string, string> = {
   "settings.modelProvider.modelConfigIncomplete": "Конфигурация модели неполная",
   "settings.modelProvider.models": "Список моделей",
   "settings.modelProvider.modelsEmpty":
+  "settings.modelProvider.discoverModels": "Найти и добавить модели",
+  "settings.modelProvider.discoveryImported": "Добавлено новых моделей: {count}",
+  "settings.modelProvider.discoveryFailed": "Не удалось найти модели. Проверьте адрес API и ключ.",
     "Модели не настроены. Добавьте модель, чтобы использовать её в чате.",
   "settings.modelProvider.addModel": "Добавить модель",
   "settings.modelProvider.modelId": "ID модели",
