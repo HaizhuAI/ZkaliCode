@@ -3527,7 +3527,13 @@ const server = http.createServer(async (req, res) => {
     if (path === "/v1/messages" && req.method === "POST") {
       const raw = await readBody(req, cfg.guard.maxBodyBytes || MAX_BODY_BYTES);
       const anthropicBody = safeJson(raw.toString("utf8"));
-      if (!Array.isArray(anthropicBody?.messages) || !anthropicBody.messages.length || anthropicBody.messages.some(m=>!m || typeof m.role!=="string")) return writeError(res, 400, "missing messages", "invalid_request");
+      if (!Array.isArray(anthropicBody?.messages) || !anthropicBody.messages.length ||
+          anthropicBody.messages.some(m=>!m || typeof m.role!=="string" ||
+            (typeof m.content!=="string" && !Array.isArray(m.content)) ||
+            (Array.isArray(m.content) && m.content.some(part=>!part || typeof part!=="object"))) ||
+          (anthropicBody.system != null && typeof anthropicBody.system!=="string" &&
+            (!Array.isArray(anthropicBody.system) || anthropicBody.system.some(part=>!part || typeof part.text!=="string"))))
+        return writeError(res, 400, "invalid_messages", "invalid_request");
       let openaiBody;
       try { openaiBody = anthropicToOpenai(anthropicBody); }
       catch { return writeError(res,400,"invalid_messages","invalid_request"); }
