@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { ProviderConfigObject } from "@zcode/provider";
+import { sameProviderDiscoveryConnection, type ProviderConfigObject, type ProviderSettingsFacade, type ProviderSettingsView } from "@zcode/provider";
 import {
+  createProviderSettingsService,
   discoverProviderModelIds,
   modelCatalogUrl,
   parseDiscoveredModelIds,
@@ -97,4 +98,55 @@ test("model discovery keeps credentials on the authorized request and bounds the
     ),
     /too large/,
   );
+});
+
+
+test("discovery imports missing models through Host and rejects stale connection responses", async () => {
+  const original = config("openai-responses", "https://api.example/v1");
+  let view = {
+    revision: 1,
+    providers: [{ providerId: "custom", enabled: true, effectiveConfig: original, models: [{ modelId: "old" }] }],
+  } as unknown as ProviderSettingsView;
+  const added: string[] = [];
+  let releaseFetch: ((value: Response) => void) | undefined;
+  let started: (() => void) | undefined;
+  const fetchStarted = new Promise<void>((resolve) => { started = resolve; });
+  const facade = {
+    getView: () => view,
+    waitForProviderOperations: async () => {},
+    addPersonalModel: async (_provider: string, modelId: string) => {
+      added.push(modelId);
+      view = { ...view, providers: [{ ...view.providers[0]!, models: [...view.providers[0]!.models, { modelId }] }] } as ProviderSettingsView;
+      return view;
+    },
+  } as unknown as ProviderSettingsFacade;
+  const service = createProviderSettingsService(facade, async () => {}, undefined, async () => {
+    started?.();
+    return new Promise<Response>((resolve) => { releaseFetch = resolve; });
+  });
+  const pending = service.discoverAndImportModels("custom");
+  await fetchStarted;
+  view = { ...view, providers: [{ ...view.providers[0]!, effectiveConfig: config("openai-responses", "https://other.example/v1") }] } as ProviderSettingsView;
+  releaseFetch?.(new Response(JSON.stringify({ data: [{ id: "new" }] })));
+  await assert.rejects(pending, /connection changed/);
+  assert.deepEqual(added, []);
+
+  const fresh = createProviderSettingsService(facade, async () => {}, undefined, async () =>
+    new Response(JSON.stringify({ data: [{ id: "old" }, { id: "new" }, { id: "new" }] })),
+  );
+  const result = await fresh.discoverAndImportModels("custom");
+  assert.equal(result.imported, 1);
+  assert.deepEqual(added, ["new"]);
+});
+
+
+test("connection guard detects endpoint, credential and enablement changes", () => {
+  const original = config("openai-chat-completions", "https://api.example/v1");
+  const expected = { enabled: true, api: original.api, access: original.access };
+  const current = (effectiveConfig: ProviderConfigObject, enabled = true) =>
+    ({ enabled, effectiveConfig }) as ProviderSettingsView["providers"][number];
+  assert.equal(sameProviderDiscoveryConnection(current(original), expected), true);
+  assert.equal(sameProviderDiscoveryConnection(current(config("openai-chat-completions", "https://other.example/v1")), expected), false);
+  assert.equal(sameProviderDiscoveryConnection(current({ ...original, access: { type: "api-key", apiKey: "new-key" } }), expected), false);
+  assert.equal(sameProviderDiscoveryConnection(current(original, false), expected), false);
 });

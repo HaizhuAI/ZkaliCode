@@ -111,19 +111,8 @@ export function useModelProviders(target: {
   );
 
   const discoverAndImportModels = useCallback(async (providerId: string): Promise<number> => {
-    const discovered = await providerSettingsService.discoverModels(providerId);
-    const view = await providerSettingsService.getView();
-    const existing = new Set(
-      view.providers.find((provider) => provider.providerId === providerId)?.models.map((model) => model.modelId) ?? [],
-    );
-    let imported = 0;
-    for (const modelId of discovered) {
-      if (existing.has(modelId)) continue;
-      const updated = await providerSettingsService.addPersonalModel(providerId, modelId, {}, true);
-      commitProviderSettingsView(updated);
-      existing.add(modelId);
-      imported++;
-    }
+    const { view, imported } = await providerSettingsService.discoverAndImportModels(providerId);
+    commitProviderSettingsView(view);
     return imported;
   }, [commitProviderSettingsView, providerSettingsService]);
 
